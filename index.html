@@ -10,15 +10,15 @@
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
     .card { max-width:720px; margin:0 auto; background:var(--panel); border-radius:14px; padding:18px; }
-    button { background:var(--accent); color:#06110a; border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; }
-    pre { background:#0b0f17; padding:12px; border-radius:10px; overflow:auto; max-height:320px; color:#cbd5e1; }
+    button { background:var(--accent); color:#06110a; border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; margin-right:8px; }
+    pre { background:#0b0f17; padding:12px; border-radius:10px; overflow:auto; max-height:360px; color:#cbd5e1; white-space:pre-wrap; }
     .muted { color:var(--muted); font-size:14px; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>RunLink Pro</h1>
-    <p class="muted">Web Bluetooth kapcsolat teszt (FTMS futópad + pulzusmérő)</p>
+    <p class="muted">BLE szolgáltatás- és jellemző-felderítő + pulzus/futópad teszt</p>
     <button id="connectBtn" type="button">Kapcsolat</button>
     <p id="status" class="muted">Állapot: várakozás</p>
     <pre id="log"></pre>
@@ -33,22 +33,41 @@
 
     document.getElementById("connectBtn").addEventListener("click", async () => {
       if (!navigator.bluetooth) {
-        statusEl.textContent = "Állapot: a böngésző nem támogatja a Web Bluetooth-ot";
-        log("Hiányzik a navigator.bluetooth (HTTPS és támogatott Chrome kell).");
+        statusEl.textContent = "Állapot: nincs Web Bluetooth";
         return;
       }
       try {
         statusEl.textContent = "Állapot: eszköz keresése...";
         const device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
-          optionalServices: [0x1826, 0x180d] // FTMS, Heart Rate
+          optionalServices: [0x1826, 0x180d, 0x1816, 0x1818, "0000fff0-0000-1000-8000-00805f9b34fb"]
         });
-        statusEl.textContent = `Állapot: kiválasztva – ${device.name || "Névtelen eszköz"}`;
-        log(`Kiválasztva: ${device.name || "Névtelen"} (${device.id})`);
+        statusEl.textContent = `Állapot: ${device.name || "Névtelen"}`;
+        log(`Eszköz: ${device.name || "Névtelen"}`);
         const server = await device.gatt.connect();
-        log("GATT csatlakozás sikeres.");
+        log("GATT OK");
         const services = await server.getPrimaryServices();
-        log("Szolgáltatások: " + services.map(s => s.uuid).join(", "));
+        for (const s of services) {
+          log(`Service: ${s.uuid}`);
+          try {
+            const chars = await s.getCharacteristics();
+            for (const c of chars) {
+              const props = Object.entries(c.properties).filter(([,v]) => v).map(([k]) => k).join(",");
+              log(` Char: ${c.uuid} [${props}]`);
+              if (c.uuid.includes("2a37") && c.properties.notify) {
+                await c.startNotifications();
+                c.addEventListener("characteristicvaluechanged", (e) => {
+                  const v = e.target.value;
+                  const flags = v.getUint8(0);
+                  const hr = (flags & 1) ? v.getUint16(1, true) : v.getUint8(1);
+                  statusEl.textContent = `Pulzus: ${hr} bpm (${device.name || "BLE"})`;
+                });
+              }
+            }
+          } catch (ce) {
+            log(` Char hiba: ${ce.message}`);
+          }
+        }
       } catch (err) {
         statusEl.textContent = "Állapot: hiba vagy megszakítva";
         log("Hiba: " + (err && err.message ? err.message : String(err)));
