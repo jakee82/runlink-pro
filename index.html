@@ -1,0 +1,60 @@
+
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RunLink Pro</title>
+  <style>
+    :root { --bg:#0b0f17; --panel:#131a26; --text:#eef2f7; --muted:#93a1b5; --accent:#22c55e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
+    .card { max-width:720px; margin:0 auto; background:var(--panel); border-radius:14px; padding:18px; }
+    button { background:var(--accent); color:#06110a; border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; }
+    pre { background:#0b0f17; padding:12px; border-radius:10px; overflow:auto; max-height:320px; color:#cbd5e1; }
+    .muted { color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>RunLink Pro</h1>
+    <p class="muted">Web Bluetooth kapcsolat teszt (FTMS futópad + pulzusmérő)</p>
+    <button id="connectBtn" type="button">Kapcsolat</button>
+    <p id="status" class="muted">Állapot: várakozás</p>
+    <pre id="log"></pre>
+  </div>
+  <script>
+    const statusEl = document.getElementById("status");
+    const logEl = document.getElementById("log");
+    const log = (msg) => {
+      const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logEl.textContent = line + "\n" + logEl.textContent;
+    };
+
+    document.getElementById("connectBtn").addEventListener("click", async () => {
+      if (!navigator.bluetooth) {
+        statusEl.textContent = "Állapot: a böngésző nem támogatja a Web Bluetooth-ot";
+        log("Hiányzik a navigator.bluetooth (HTTPS és támogatott Chrome kell).");
+        return;
+      }
+      try {
+        statusEl.textContent = "Állapot: eszköz keresése...";
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [0x1826, 0x180d] // FTMS, Heart Rate
+        });
+        statusEl.textContent = `Állapot: kiválasztva – ${device.name || "Névtelen eszköz"}`;
+        log(`Kiválasztva: ${device.name || "Névtelen"} (${device.id})`);
+        const server = await device.gatt.connect();
+        log("GATT csatlakozás sikeres.");
+        const services = await server.getPrimaryServices();
+        log("Szolgáltatások: " + services.map(s => s.uuid).join(", "));
+      } catch (err) {
+        statusEl.textContent = "Állapot: hiba vagy megszakítva";
+        log("Hiba: " + (err && err.message ? err.message : String(err)));
+      }
+    });
+  </script>
+</body>
+</html>
+
