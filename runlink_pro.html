@@ -1,0 +1,540 @@
+
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RunLink Pro — Futópad &amp; Garmin Edzésvezérlő</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #1a2333;
+      --text: #eef2f7;
+      --muted: #93a1b5;
+      --accent: #22c55e;
+      --accent-2: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.08);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.2px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+    main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card h2, .card h3 { margin: 0 0 12px; font-size: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (min-width: 680px) { .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .metric { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .metric .label { font-size: 12px; color: var(--muted); }
+    .metric .val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .metric .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button, select, input, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: transform 0.06s ease, opacity 0.15s ease; }
+    button:active { transform: scale(0.98); }
+    button.primary { background: var(--accent); color: #052e16; border: none; }
+    button.secondary { background: var(--accent-2); color: #082f49; border: none; }
+    button.warn { background: var(--warn); color: #271600; border: none; }
+    button.danger { background: var(--danger); color: #fff; border: none; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 170px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .plan-list { display: grid; gap: 10px; }
+    .plan-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .step-chip {
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+    }
+    .step-chip.active { border-color: var(--accent); background: rgba(34, 197, 94, 0.16); color: #bbf7d0; }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 160px;
+      overflow-y: auto;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+    nav.bottom {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: rgba(11, 15, 23, 0.95);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px;
+      gap: 6px;
+      z-index: 30;
+    }
+    nav.bottom button { background: transparent; border: none; color: var(--muted); padding: 8px 4px; font-size: 12px; }
+    nav.bottom button.active { background: var(--panel-2); color: var(--text); }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot" id="statusDot"></span>
+      <span>RunLink Pro</span>
+    </div>
+    <div class="row">
+      <span class="badge" id="modeBadge">Szimulátor</span>
+      <span class="badge" id="bleBadge">BLE: nincs</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: FUTÁS -->
+    <section id="tab-run" class="grid">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <div>
+            <div class="muted">Aktív terv</div>
+            <strong id="activePlanTitle">Zóna 2 Alapozó (30 perc)</strong>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="autoHrToggle" checked />
+            Auto HR (zónakövetés)
+          </label>
+        </div>
+
+        <div class="grid-4">
+          <div class="metric">
+            <div class="label">Sebesség</div>
+            <div class="val"><span id="mSpeed">8.5</span> <span style="font-size:14px;font-weight:500;">km/h</span></div>
+            <div class="sub" id="mSpeedTarget">Cél: 8.5 km/h</div>
+          </div>
+          <div class="metric">
+            <div class="label">Dőlésszög</div>
+            <div class="val"><span id="mIncline">1.0</span> <span style="font-size:14px;font-weight:500;">%</span></div>
+            <div class="sub" id="mStepName">Bemelegítés</div>
+          </div>
+          <div class="metric">
+            <div class="label">Pulzus (HR)</div>
+            <div class="val"><span id="mHr">128</span> <span style="font-size:14px;font-weight:500;">bpm</span></div>
+            <div class="sub" id="mHrZone">Zóna 2 (125–142)</div>
+          </div>
+          <div class="metric">
+            <div class="label">Idő / Táv</div>
+            <div class="val" id="mTime">00:00</div>
+            <div class="sub"><span id="mDist">0.00</span> km · <span id="mKcal">0</span> kcal</div>
+          </div>
+        </div>
+
+        <div class="steps" id="stepChips"></div>
+
+        <div class="controls">
+          <button class="primary" id="btnStart">Indítás</button>
+          <button class="warn" id="btnPause">Szünet</button>
+          <button class="danger" id="btnStop">Befejezés &amp; Mentés</button>
+          <button id="btnSpeedDown">-0.5 km/h</button>
+          <button id="btnSpeedUp">+0.5 km/h</button>
+          <button id="btnIncDown">-0.5%</button>
+          <button id="btnIncUp">+0.5%</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Élő pulzus &amp; sebesség</h3>
+        <canvas id="liveChart" height="120"></canvas>
+      </div>
+    </section>
+
+    <!-- TAB 2: TERVEK -->
+    <section id="tab-plans" class="hidden">
+      <div class="card">
+        <h2>Mentett edzéstervek</h2>
+        <div class="plan-list" id="planList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Új terv (egyszerű lépések)</h3>
+        <div class="row">
+          <div class="field">
+            <label>Terv neve</label>
+            <input id="newPlanName" placeholder="pl. Reggeli tempó" />
+          </div>
+          <div class="field">
+            <label>Cél HR zóna (min-max)</label>
+            <input id="newPlanHr" value="130-145" />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div class="field">
+            <label>Bemelegítés (perc, km/h, %)</label>
+            <input id="newWarmup" value="5, 7.0, 1.0" />
+          </div>
+          <div class="field">
+            <label>Fő rész (perc, km/h, %)</label>
+            <input id="newMain" value="20, 9.5, 1.5" />
+          </div>
+          <div class="field">
+            <label>Levezetés (perc, km/h, %)</label>
+            <input id="newCooldown" value="5, 6.5, 0.5" />
+          </div>
+        </div>
+        <div class="controls">
+          <button class="primary" id="btnSavePlan">Mentés</button>
+          <button id="btnExportJson">JSON export (közös terv)</button>
+        </div>
+        <textarea id="jsonBox" rows="4" class="hidden" style="width:100%;margin-top:10px;" readonly></textarea>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI EDZŐ -->
+    <section id="tab-ai" class="hidden">
+      <div class="card">
+        <h2>AI Személyi Edző (Garmin állapot + közös terv)</h2>
+        <p class="muted">
+          A Body Battery / Readiness értékeket kézzel vagy a Csatlakozás fülről veszi át. Ha adsz meg Gemini API-kulcsot, élő AI-tervet kér; nélküle determinisztikus edzői logikával számol.
+        </p>
+        <div class="row">
+          <div class="field">
+            <label>Cél</label>
+            <select id="aiGoal">
+              <option value="z2">Zóna 2 állóképesség</option>
+              <option value="intervals">Küszöb / intervallum</option>
+              <option value="recovery">Regeneráló futás</option>
+              <option value="incline">Emelkedős erő</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Időtartam (perc)</label>
+            <input type="number" id="aiMinutes" value="35" min="10" max="150" />
+          </div>
+          <div class="field">
+            <label>Garmin ajánlás (megjegyzés)</label>
+            <input id="aiGarminNote" value="Alacsony aerob / Base" />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div class="field">
+            <label>Opcionális Gemini API kulcs (helyben marad)</label>
+            <input type="password" id="geminiKey" placeholder="AIza..." />
+          </div>
+        </div>
+        <div class="controls">
+          <button class="secondary" id="btnGenerateAi">Terv összeállítása</button>
+          <button class="primary" id="btnApplyAi" disabled>Mentés és betöltés a futásba</button>
+        </div>
+        <div id="aiPreview" class="plan-list" style="margin-top: 14px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CSATLAKOZÁS & ELŐZMÉNYEK -->
+    <section id="tab-connect" class="hidden">
+      <div class="card">
+        <h2>Bluetooth (Web Bluetooth) &amp; Garmin állapot</h2>
+        <p class="muted">
+          Android Chrome-on és asztali böngészőben működik (iOS Safariban nincs Web Bluetooth). Ha nincs hardver kéznél, a Szimulátor mód azonnal fut.
+        </p>
+        <div class="controls">
+          <button class="secondary" id="btnConnectFtms">FTMS futópad csatlakoztatása</button>
+          <button class="secondary" id="btnConnectHr">Garmin HR (BLE 0x180D) csatlakoztatása</button>
+          <label class="toggle">
+            <input type="checkbox" id="simToggle" checked />
+            Szimulátor mód
+          </label>
+        </div>
+
+        <div class="row" style="margin-top: 14px;">
+          <div class="field">
+            <label>Body Battery (0–100)</label>
+            <input type="number" id="gBodyBattery" value="68" min="0" max="100" />
+          </div>
+          <div class="field">
+            <label>Training Readiness (0–100)</label>
+            <input type="number" id="gReadiness" value="62" min="0" max="100" />
+          </div>
+          <div class="field">
+            <label>Max HR (bpm)</label>
+            <input type="number" id="gMaxHr" value="186" min="120" max="220" />
+          </div>
+        </div>
+
+        <div class="log" id="bleLog" style="margin-top: 12px;">Készen áll.</div>
+      </div>
+
+      <div class="card">
+        <h3>Edzéselőzmények</h3>
+        <table>
+          <thead>
+            <tr><th>Dátum</th><th>Terv</th><th>Idő</th><th>Táv</th><th>Átl. HR</th></tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button class="active" data-tab="run">Futás</button>
+    <button data-tab="plans">Tervek</button>
+    <button data-tab="ai">AI Edző</button>
+    <button data-tab="connect">Kapcsolat</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEYS = {
+      plans: "runlink_plans_v1",
+      history: "runlink_history_v1",
+      garmin: "runlink_garmin_v1"
+    };
+
+    const DEFAULT_PLANS = [
+      {
+        id: "z2-base",
+        name: "Zóna 2 Alapozó (30 perc)",
+        hrMin: 125,
+        hrMax: 142,
+        steps: [
+          { name: "Bemelegítés", minutes: 5, speed: 7.2, incline: 1.0 },
+          { name: "Zóna 2 törzs", minutes: 20, speed: 9.0, incline: 1.0 },
+          { name: "Levezetés", minutes: 5, speed: 6.5, incline: 0.5 }
+        ]
+      },
+      {
+        id: "tempo-mix",
+        name: "Intervallum & Emelkedő",
+        hrMin: 140,
+        hrMax: 165,
+        steps: [
+          { name: "Bemelegítés", minutes: 5, speed: 7.5, incline: 1.0 },
+          { name: "Gyors", minutes: 4, speed: 12.0, incline: 1.0 },
+          { name: "Pihenő", minutes: 3, speed: 7.5, incline: 1.0 },
+          { name: "Emelkedő", minutes: 5, speed: 8.5, incline: 5.0 },
+          { name: "Levezetés", minutes: 4, speed: 6.5, incline: 0.5 }
+        ]
+      }
+    ];
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    let plans = loadJson(STORAGE_KEYS.plans, DEFAULT_PLANS);
+    let history = loadJson(STORAGE_KEYS.history, []);
+    let garminState = loadJson(STORAGE_KEYS.garmin, { bb: 68, readiness: 62, maxHr: 186 });
+
+    const state = {
+      running: false,
+      paused: false,
+      simMode: true,
+      autoHr: true,
+      planIndex: 0,
+      stepIndex: 0,
+      stepElapsedSec: 0,
+      totalSec: 0,
+      distanceKm: 0,
+      kcal: 0,
+      speed: 7.2,
+      incline: 1.0,
+      hr: 124,
+      hrSamples: [],
+      ftmsControlChar: null,
+      draftAiPlan: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const logBle = (msg) => {
+      const el = $("bleLog");
+      const ts = new Date().toLocaleTimeString("hu-HU");
+      el.textContent = `[${ts}] ${msg}\n` + el.textContent;
+    };
+
+    // Chart
+    const chartCtx = $("liveChart").getContext("2d");
+    const liveChart = new Chart(chartCtx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Pulzus (bpm)", data: [], borderColor: "#ef4444", tension: 0.25, pointRadius: 0 },
+          { label: "Sebesség (km/h)", data: [], borderColor: "#38bdf8", tension: 0.25, pointRadius: 0 }
+        ]
+      },
+      options: {
+        animation: false,
+        scales: {
+          x: { ticks: { color: "#93a1b5" }, grid: { color: "rgba(255,255,255,0.05)" } },
+          y: { ticks: { color: "#93a1b5" }, grid: { color: "rgba(255,255,255,0.05)" } }
+        },
+        plugins: { legend: { labels: { color: "#eef2f7" } } }
+      }
+    });
+
+    // Tabs
+    document.querySelectorAll("nav.bottom button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav.bottom button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["run", "plans", "ai", "connect"].forEach((t) => {
+          $("tab-" + t).classList.toggle("hidden", t !== tab);
+        });
+      });
+    });
+
+    function currentPlan() { return plans[state.planIndex] || plans[0]; }
+    function currentStep() {
+      const p = currentPlan();
+      return (p && p.steps[state.stepIndex]) || { name: "Szabad", minutes: 10, speed: 8.0, incline: 1.0 };
+    }
+
+    function renderPlans() {
+      const box = $("planList");
+      box.innerHTML = "";
+      plans.forEach((p, idx) => {
+        const div = document.createElement("div");
+        div.className = "plan-item";
+        div.innerHTML = `
+          <div>
+            <strong>${p.name}</strong>
+            <div class="muted">Cél HR: ${p.hrMin}–${p.hrMax} bpm · ${p.steps.length} szakasz</div>
+          </div>
+          <div class="row">
+            <button class="primary" data-load="${idx}">Betöltés</button>
+          </div>
+        `;
+        box.appendChild(div);
+      });
+      box.querySelectorAll("button[data-load]").forEach((b) => {
+        b.addEventListener("click", () => {
+          loadPlan(Number(b.dataset.load));
+          document.querySelector('nav.bottom button[data-tab="run"]').click();
+        });
+      });
+    }
+
+    function loadPlan(idx) {
+      state.planIndex = idx;
+      state.stepIndex = 0;
+      state.stepElapsedSec = 0;
+      const step = currentStep();
+      state.speed = step.speed;
+      state.incline = step.incline;
+      sendFtmsTargets();
+      renderRunUi();
+    }
+
+    function renderHistory() {
+      const tb = $("historyBody");
+      tb.innerHTML = history.slice(0, 15).map((h) => `
+        <tr>
+          <td>${h.date}</td>
+          <td>${h.plan}</td>
+          <td>${h.duration}</td>
+          <td>${h.distance} km</td>
+          <td>${h.avgHr} bpm</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">Még nincs mentett edzés.</td></tr>`;
+    }
+
+    function renderRunUi() {
+      const plan = currentPlan();
+      const step = currentStep();
+      $("activePlanTitle").textContent = plan ? plan.name : "Nincs terv";
+      $("mSpeed").textContent = state.speed.toFixed(1);
+      $("mSpeedTarget").textContent = `Cél: ${step.speed.toFixed(1)} km/h`;
+      $("mIncline").textContent = state.incline.toFixed(1);
+      $("mStepName").textContent = `${step.name} (${Math.max(0, step.minutes * 60 - state.stepElapsedSec)} mp)`;
+      $("mHr").textContent = Math.round(state.hr);
+      $("mHrZone").textContent = `Cél: ${plan.hrMin}–${plan.hrMax} bpm`;
+
+      const mins = String(Math.floor(state.totalSec / 60)).padStart(2, "0");
+      const secs = String(state.totalSec % 60).padStart(2, "0");
+      $("mTime").textContent = `${mins}:${secs}`;
+      $("mDist").textContent = state.distanceKm.toFixed(2);
+      $("mKcal").textContent = Math.round(state.kcal);
+
+      const chips = $("stepChips");
+      chips.innerHTML = (plan?.steps || []).map((s, i) =>
+        `<span class="step-chip ${i === state.stepIndex ? "active" : ""}">${s.name} · ${s.minutes}p · ${s.speed}km/h</span>`
+      ).join("");
+    }
+
+    // FTMS write (best-effort)
+    async function sendFtmsTargets() {
+      if (!state.ftmsControlChar) return;
+      try {
+        // Request Control (0x00) is usually required once; Set Target Speed (0x02) in 0.01 km/h uint16 LE
+        const speedHundredths = Math.max(0, Math.round(state.speed * 100));
+        const buf = new Uint8Array(3);
+        buf[0] = 0x02;
+        buf[1] = speedHundredths & 0xff;
+        buf[2] = (speedHundredths >> 8) & 0xff;
+        await state.ftmsControlChar.writeValue(buf);
+      } catch (e) {
+        logBle("FTMS írás sikertelen: " + e.message);
+      }
+    }
+
+    // Tick loop
+    setInterval(() => {
+      if (!state.running || state.paused) return;
+   
