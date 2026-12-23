@@ -47,7 +47,7 @@
   <section id="view-live" class="view active">
     <div class="hero">
       <div><div class="spd" id="speedVal">0.0</div><div style="color:var(--mut)">km/h</div></div>
-      <div style="text-align:right"><div style="font-size:24px;font-weight:700;color:#fbbf24" id="incVal">0.0 %</div><div style="color:var(--mut);font-size:12px">Táv: -- km</div></div>
+      <div style="text-align:right"><div style="font-size:24px;font-weight:700;color:#fbbf24" id="incVal">0.0 %</div><div style="color:var(--mut);font-size:12px" id="distVal">Táv: 0.00 km</div></div>
     </div>
     <div class="grid2">
       <button class="ok" id="btnTm">Futópad</button>
@@ -95,13 +95,8 @@
       const line = `[${new Date().toLocaleTimeString('hu-HU')}] ${m}`;
       logEl.textContent = (logEl.textContent ? logEl.textContent + '\n' : '') + line;
       logEl.scrollTop = logEl.scrollHeight;
-      console.log(line);
     };
-    const showErr = (m) => {
-      errbar.style.display = 'block';
-      errbar.textContent = m;
-      log('HIBA: ' + m);
-    };
+    const showErr = (m) => { errbar.style.display = 'block'; errbar.textContent = m; log('HIBA: ' + m); };
     window.addEventListener('error', (e) => showErr(`${e.message} @ ${e.lineno}:${e.colno}`));
     window.addEventListener('unhandledrejection', (e) => showErr(String(e.reason || e)));
 
@@ -120,7 +115,19 @@
     });
 
     const hex = (dv) => [...new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)].map((x) => x.toString(16).padStart(2,'0')).join(' ');
-    let cpChar = null, targetSpeed = 0, targetInc = 0;
+    let cpChar = null, targetSpeed = 0, targetInc = 0, distKm = 0, elapsedSec = 0, lastTick = 0;
+
+    setInterval(() => {
+      const kmh = Number(document.getElementById('speedVal').textContent) || 0;
+      if (kmh > 0.05) {
+        elapsedSec += 1;
+        distKm += kmh / 3600;
+        const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+        const ss = String(elapsedSec % 60).padStart(2, '0');
+        document.getElementById('timeVal').textContent = `${mm}:${ss}`;
+        document.getElementById('distVal').textContent = `Táv: ${distKm.toFixed(2)} km`;
+      }
+    }, 1000);
 
     async function writeCp(bytes) {
       if (!cpChar) return log('0x2AD9 nincs csatlakoztatva');
@@ -132,45 +139,43 @@
 
     document.getElementById('btnTm').addEventListener('click', async () => {
       log('Futópad gomb megnyomva');
-      if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető ezen az eszközön/böngészőben.');
+      if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
       try {
-        const dev = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [0x1826, 0x180d]
-        });
-        log('Eszköz kiválasztva: ' + (dev.name || dev.id));
+        const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0x1826, 0x180d] });
         const srv = await dev.gatt.connect();
         const ftms = await srv.getPrimaryService(0x1826);
         const dataCh = await ftms.getCharacteristic(0x2acd);
         await dataCh.startNotifications();
         dataCh.addEventListener('characteristicvaluechanged', (e) => {
           const dv = e.target.value;
-          log(`0x2ACD len=${dv.byteLength} hex=${hex(dv)}`);
-          if (dv.byteLength >= 4) {
-            const kmh = dv.getUint16(2, true) / 100;
+          if (dv.byteLength === 19) {
+            const rawSpeed = dv.getUint16(2, true);
+            const kmh = rawSpeed / 100;
             document.getElementById('speedVal').textContent = kmh.toFixed(1);
+            targetSpeed = rawSpeed;
+          }
+          if (Date.now() - lastTick > 900) {
+            lastTick = Date.now();
+            log(`0x2ACD len=${dv.byteLength} hex=${hex(dv)}`);
           }
         });
         try {
           const stCh = await ftms.getCharacteristic(0x2ada);
           await stCh.startNotifications();
           stCh.addEventListener('characteristicvaluechanged', (e) => log('0x2ADA hex=' + hex(e.target.value)));
-        } catch (e) { log('0x2ADA nincs/hiba: ' + e.message); }
+        } catch (e) {}
         try {
           cpChar = await ftms.getCharacteristic(0x2ad9);
           await cpChar.startNotifications();
           cpChar.addEventListener('characteristicvaluechanged', (e) => log('0x2AD9 IND: ' + hex(e.target.value)));
           document.getElementById('cpVal').textContent = '0x2AD9: kész';
-        } catch (e) { log('0x2AD9 nincs/hiba: ' + e.message); }
+        } catch (e) {}
         document.getElementById('tmBadge').textContent = (dev.name || 'FTMS') + ': OK';
         document.getElementById('stVal').textContent = 'Csatlakozva';
-      } catch (e) {
-        showErr('Futópad csatlakozás: ' + (e.message || e));
-      }
+      } catch (e) { showErr('Futópad csatlakozás: ' + (e.message || e)); }
     });
 
     document.getElementById('btnHr').addEventListener('click', async () => {
-      log('Pulzus gomb megnyomva');
       if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
@@ -184,16 +189,10 @@
           document.getElementById('hrVal').textContent = bpm;
         });
         document.getElementById('hrBadge').textContent = (dev.name || 'HR') + ': OK';
-        log('Forerunner HR csatlakozva');
-      } catch (e) {
-        showErr('Pulzus csatlakozás: ' + (e.message || e));
-      }
+      } catch (e) { showErr('Pulzus csatlakozás: ' + (e.message || e)); }
     });
 
-    document.getElementById('btnStart').addEventListener('click', async () => {
-      await writeCp(new Uint8Array([0x00]));
-      await writeCp(new Uint8Array([0x07]));
-    });
+    document.getElementById('btnStart').addEventListener('click', async () => { await writeCp(new Uint8Array([0x00])); await writeCp(new Uint8Array([0x07])); });
     document.getElementById('btnStop').addEventListener('click', () => writeCp(new Uint8Array([0x08, 0x01])));
 
     document.querySelectorAll('[data-cmd]').forEach((b) => {
@@ -201,14 +200,12 @@
         const d = Number(b.dataset.delta);
         if (b.dataset.cmd === 'speed') {
           targetSpeed = Math.max(0, targetSpeed + d);
-          const buf = new Uint8Array(3);
-          buf[0] = 0x02;
+          const buf = new Uint8Array(3); buf[0] = 0x02;
           new DataView(buf.buffer).setUint16(1, targetSpeed, true);
           await writeCp(buf);
         } else {
           targetInc = targetInc + d;
-          const buf = new Uint8Array(3);
-          buf[0] = 0x03;
+          const buf = new Uint8Array(3); buf[0] = 0x03;
           new DataView(buf.buffer).setInt16(1, targetInc, true);
           await writeCp(buf);
         }
@@ -217,7 +214,6 @@
 
     document.getElementById('btnCopy').addEventListener('click', () => navigator.clipboard?.writeText(logEl.textContent || ''));
     document.getElementById('btnClear').addEventListener('click', () => { logEl.textContent = ''; errbar.style.display = 'none'; });
-
     log('RunLink Pro init OK | BT=' + Boolean(navigator.bluetooth));
   </script>
 </body>
