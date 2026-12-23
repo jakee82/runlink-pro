@@ -4,150 +4,66 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RunLink Pro</title>
+  <title>RunLink Pro – BLE Diag</title>
   <style>
-    :root { --bg:#0b0f17; --panel:#131a26; --text:#eef2f7; --muted:#93a1b5; --accent:#22c55e; --accent2:#38bdf8; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); padding:18px; }
+    body { margin:0; font-family:system-ui,sans-serif; background:#0b0f17; color:#eef2f7; padding:18px; }
     .wrap { max-width:860px; margin:0 auto; }
-    .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-    button { border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; }
-    .btn-tm { background:var(--accent); color:#06110a; }
-    .btn-hr { background:var(--accent2); color:#05131b; }
-    .btn-stop { background:#ef4444; color:#fff; }
-    .grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin-bottom:14px; }
-    .card { background:var(--panel); border-radius:14px; padding:16px; }
-    .label { color:var(--muted); font-size:13px; }
-    .val { font-size:32px; font-weight:800; margin-top:4px; }
-    .ctrl { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
-    .ctrl button { background:#1f2937; color:var(--text); }
-    pre { background:#0b0f17; padding:12px; border-radius:12px; overflow:auto; max-height:240px; color:#cbd5e1; white-space:pre-wrap; }
-    @media (max-width:640px) { .grid { grid-template-columns:1fr; } }
+    button { border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; margin:0 8px 10px 0; background:#22c55e; color:#06110a; }
+    pre { background:#131a26; padding:12px; border-radius:12px; max-height:360px; overflow:auto; white-space:pre-wrap; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>RunLink Pro</h1>
-    <div class="row">
-      <button id="tmBtn" class="btn-tm" type="button">Futópad kapcsolat</button>
-      <button id="hrBtn" class="btn-hr" type="button">Pulzus kapcsolat</button>
-      <button id="startBtn" type="button" style="background:#16a34a;color:#fff;">Indítás</button>
-      <button id="stopBtn" class="btn-stop" type="button">Megállítás</button>
-    </div>
-    <div class="ctrl">
-      <button id="spdDown" type="button">Sebesség -0.5</button>
-      <button id="spdUp" type="button">Sebesség +0.5</button>
-      <button id="incDown" type="button">Dőlés -1%</button>
-      <button id="incUp" type="button">Dőlés +1%</button>
-    </div>
-    <div class="grid">
-      <div class="card"><div class="label">Pulzus (Forerunner)</div><div id="hrVal" class="val">-- bpm</div></div>
-      <div class="card"><div class="label">Sebesség (FTMS)</div><div id="spdVal" class="val">-- km/h</div></div>
-      <div class="card"><div class="label">Dőlés / Táv</div><div id="dstVal" class="val">-- % · -- km</div></div>
-    </div>
+    <h1>RunLink Pro – Protokoll diag</h1>
+    <button id="scanBtn" type="button">FS-DD8C74 vizsgálat</button>
+    <button id="tryCtrlBtn" type="button" style="background:#38bdf8;">0x2acc teszt (0x00)</button>
     <pre id="log"></pre>
   </div>
   <script>
     const logEl = document.getElementById("log");
     const log = (m) => { logEl.textContent = `[${new Date().toLocaleTimeString()}] ${m}\n` + logEl.textContent; };
+    let ctrlChar = null;
 
-    let tmCtrlChar = null;
-    let targetSpeed = 6.0;
-    let targetIncline = 0.0;
-
-    function parseTreadmillData(dv) {
-      if (dv.byteLength < 4) return;
-      const flags = dv.getUint16(0, true);
-      let idx = 2;
-      const moreData = (flags & 0x0001) !== 0;
-      if (!moreData) {
-        const speedKmh = dv.getUint16(idx, true) * 0.01;
-        document.getElementById("spdVal").textContent = `${speedKmh.toFixed(1)} km/h`;
-        idx += 2;
-      }
-      let distStr = "-- km";
-      let incStr = "-- %";
-      if (flags & 0x0002) idx += 2; // avg speed
-      if (flags & 0x0004) { // total distance (uint24)
-        const meters = dv.getUint8(idx) | (dv.getUint8(idx + 1) << 8) | (dv.getUint8(idx + 2) << 16);
-        distStr = `${(meters / 1000).toFixed(2)} km`;
-        idx += 3;
-      }
-      if (flags & 0x0008) { // inclination & ramp angle
-        if (idx + 4 <= dv.byteLength) {
-          const inc = dv.getInt16(idx, true) * 0.1;
-          incStr = `${inc.toFixed(1)} %`;
-          idx += 4;
+    document.getElementById("scanBtn").addEventListener("click", async () => {
+      try {
+        const dev = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [0x1826, 0x180d, "0000fff0-0000-1000-8000-00805f9b34fb"]
+        });
+        const srv = await dev.gatt.connect();
+        const services = await srv.getPrimaryServices();
+        for (const s of services) {
+          log(`SRV ${s.uuid}`);
+          const chars = await s.getCharacteristics();
+          for (const c of chars) {
+            const p = Object.entries(c.properties).filter(([,v]) => v).map(([k]) => k).join(",");
+            log(` CHR ${c.uuid} [${p}]`);
+            if (c.uuid.includes("2acc")) ctrlChar = c;
+          }
         }
+      } catch (e) { log("Hiba: " + e.message); }
+    });
+
+    document.getElementById("tryCtrlBtn").addEventListener("click", async () => {
+      if (!ctrlChar) { log("Nincs meg a 0x2acc."); return; }
+      const payload = new Uint8Array([0x00]);
+      try {
+        if (ctrlChar.properties.indicate || ctrlChar.properties.notify) {
+          await ctrlChar.startNotifications();
+          log("0x2acc notify/indicate OK");
+        }
+        if (ctrlChar.properties.write) {
+          await ctrlChar.writeValueWithResponse(payload);
+          log("writeValueWithResponse OK");
+        } else if (ctrlChar.properties.writeWithoutResponse) {
+          await ctrlChar.writeValueWithoutResponse(payload);
+          log("writeValueWithoutResponse OK");
+        } else {
+          log("0x2acc nem írható.");
+        }
+      } catch (e) {
+        log(`0x2acc hiba (${e.name}): ${e.message}`);
       }
-      document.getElementById("dstVal").textContent = `${incStr} · ${distStr}`;
-    }
-
-    async function sendFtmsCmd(bytes) {
-      if (!tmCtrlChar) { log("Nincs FTMS Control Point."); return; }
-      await tmCtrlChar.writeValue(new Uint8Array(bytes));
-      log("FTMS parancs: " + bytes.map(b => b.toString(16).padStart(2, "0")).join(" "));
-    }
-
-    document.getElementById("tmBtn").addEventListener("click", async () => {
-      try {
-        const dev = await navigator.bluetooth.requestDevice({
-          filters: [{ services: [0x1826] }],
-          optionalServices: [0x1826, 0x180d]
-        });
-        const srv = await dev.gatt.connect();
-        const ftms = await srv.getPrimaryService(0x1826);
-        const dataChar = await ftms.getCharacteristic(0x2acd);
-        await dataChar.startNotifications();
-        dataChar.addEventListener("characteristicvaluechanged", e => parseTreadmillData(e.target.value));
-        try {
-          tmCtrlChar = await ftms.getCharacteristic(0x2acc);
-          await sendFtmsCmd([0x00]); // Request Control
-        } catch (_) { log("Control Point nem írható vagy nem elérhető."); }
-        log(`Futópad csatlakozva: ${dev.name || "FTMS"}`);
-      } catch (e) { log("Futópad hiba: " + e.message); }
-    });
-
-    document.getElementById("hrBtn").addEventListener("click", async () => {
-      try {
-        const dev = await navigator.bluetooth.requestDevice({
-          filters: [{ services: [0x180d] }],
-          optionalServices: [0x180d]
-        });
-        const srv = await dev.gatt.connect();
-        const hrSrv = await srv.getPrimaryService(0x180d);
-        const hrChar = await hrSrv.getCharacteristic(0x2a37);
-        await hrChar.startNotifications();
-        hrChar.addEventListener("characteristicvaluechanged", e => {
-          const v = e.target.value;
-          const bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
-          document.getElementById("hrVal").textContent = `${bpm} bpm`;
-        });
-        log(`Pulzus csatlakozva: ${dev.name || "HR"}`);
-      } catch (e) { log("Pulzus hiba: " + e.message); }
-    });
-
-    document.getElementById("startBtn").addEventListener("click", () => sendFtmsCmd([0x07]));
-    document.getElementById("stopBtn").addEventListener("click", () => sendFtmsCmd([0x08, 0x01]));
-    document.getElementById("spdUp").addEventListener("click", async () => {
-      targetSpeed = Math.min(20, +(targetSpeed + 0.5).toFixed(1));
-      const raw = Math.round(targetSpeed * 100);
-      await sendFtmsCmd([0x02, raw & 0xff, (raw >> 8) & 0xff]);
-    });
-    document.getElementById("spdDown").addEventListener("click", async () => {
-      targetSpeed = Math.max(0.5, +(targetSpeed - 0.5).toFixed(1));
-      const raw = Math.round(targetSpeed * 100);
-      await sendFtmsCmd([0x02, raw & 0xff, (raw >> 8) & 0xff]);
-    });
-    document.getElementById("incUp").addEventListener("click", async () => {
-      targetIncline = Math.min(15, +(targetIncline + 1).toFixed(1));
-      const raw = Math.round(targetIncline * 10);
-      await sendFtmsCmd([0x03, raw & 0xff, (raw >> 8) & 0xff]);
-    });
-    document.getElementById("incDown").addEventListener("click", async () => {
-      targetIncline = Math.max(0, +(targetIncline - 1).toFixed(1));
-      const raw = Math.round(targetIncline * 10);
-      await sendFtmsCmd([0x03, raw & 0xff, (raw >> 8) & 0xff]);
     });
   </script>
 </body>
