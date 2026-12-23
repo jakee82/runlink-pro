@@ -6,72 +6,148 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RunLink Pro</title>
   <style>
-    :root { --bg:#0b0f17; --panel:#131a26; --text:#eef2f7; --muted:#93a1b5; --accent:#22c55e; }
+    :root { --bg:#0b0f17; --panel:#131a26; --text:#eef2f7; --muted:#93a1b5; --accent:#22c55e; --accent2:#38bdf8; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
-    .card { max-width:720px; margin:0 auto; background:var(--panel); border-radius:14px; padding:18px; }
-    button { background:var(--accent); color:#06110a; border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; margin-right:8px; }
-    pre { background:#0b0f17; padding:12px; border-radius:10px; overflow:auto; max-height:360px; color:#cbd5e1; white-space:pre-wrap; }
-    .muted { color:var(--muted); font-size:14px; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); padding:18px; }
+    .wrap { max-width:860px; margin:0 auto; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+    button { border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; }
+    .btn-tm { background:var(--accent); color:#06110a; }
+    .btn-hr { background:var(--accent2); color:#05131b; }
+    .btn-stop { background:#ef4444; color:#fff; }
+    .grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin-bottom:14px; }
+    .card { background:var(--panel); border-radius:14px; padding:16px; }
+    .label { color:var(--muted); font-size:13px; }
+    .val { font-size:32px; font-weight:800; margin-top:4px; }
+    .ctrl { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .ctrl button { background:#1f2937; color:var(--text); }
+    pre { background:#0b0f17; padding:12px; border-radius:12px; overflow:auto; max-height:240px; color:#cbd5e1; white-space:pre-wrap; }
+    @media (max-width:640px) { .grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="wrap">
     <h1>RunLink Pro</h1>
-    <p class="muted">BLE szolgáltatás- és jellemző-felderítő + pulzus/futópad teszt</p>
-    <button id="connectBtn" type="button">Kapcsolat</button>
-    <p id="status" class="muted">Állapot: várakozás</p>
+    <div class="row">
+      <button id="tmBtn" class="btn-tm" type="button">Futópad kapcsolat</button>
+      <button id="hrBtn" class="btn-hr" type="button">Pulzus kapcsolat</button>
+      <button id="startBtn" type="button" style="background:#16a34a;color:#fff;">Indítás</button>
+      <button id="stopBtn" class="btn-stop" type="button">Megállítás</button>
+    </div>
+    <div class="ctrl">
+      <button id="spdDown" type="button">Sebesség -0.5</button>
+      <button id="spdUp" type="button">Sebesség +0.5</button>
+      <button id="incDown" type="button">Dőlés -1%</button>
+      <button id="incUp" type="button">Dőlés +1%</button>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="label">Pulzus (Forerunner)</div><div id="hrVal" class="val">-- bpm</div></div>
+      <div class="card"><div class="label">Sebesség (FTMS)</div><div id="spdVal" class="val">-- km/h</div></div>
+      <div class="card"><div class="label">Dőlés / Táv</div><div id="dstVal" class="val">-- % · -- km</div></div>
+    </div>
     <pre id="log"></pre>
   </div>
   <script>
-    const statusEl = document.getElementById("status");
     const logEl = document.getElementById("log");
-    const log = (msg) => {
-      const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
-      logEl.textContent = line + "\n" + logEl.textContent;
-    };
+    const log = (m) => { logEl.textContent = `[${new Date().toLocaleTimeString()}] ${m}\n` + logEl.textContent; };
 
-    document.getElementById("connectBtn").addEventListener("click", async () => {
-      if (!navigator.bluetooth) {
-        statusEl.textContent = "Állapot: nincs Web Bluetooth";
-        return;
+    let tmCtrlChar = null;
+    let targetSpeed = 6.0;
+    let targetIncline = 0.0;
+
+    function parseTreadmillData(dv) {
+      if (dv.byteLength < 4) return;
+      const flags = dv.getUint16(0, true);
+      let idx = 2;
+      const moreData = (flags & 0x0001) !== 0;
+      if (!moreData) {
+        const speedKmh = dv.getUint16(idx, true) * 0.01;
+        document.getElementById("spdVal").textContent = `${speedKmh.toFixed(1)} km/h`;
+        idx += 2;
       }
-      try {
-        statusEl.textContent = "Állapot: eszköz keresése...";
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [0x1826, 0x180d, 0x1816, 0x1818, "0000fff0-0000-1000-8000-00805f9b34fb"]
-        });
-        statusEl.textContent = `Állapot: ${device.name || "Névtelen"}`;
-        log(`Eszköz: ${device.name || "Névtelen"}`);
-        const server = await device.gatt.connect();
-        log("GATT OK");
-        const services = await server.getPrimaryServices();
-        for (const s of services) {
-          log(`Service: ${s.uuid}`);
-          try {
-            const chars = await s.getCharacteristics();
-            for (const c of chars) {
-              const props = Object.entries(c.properties).filter(([,v]) => v).map(([k]) => k).join(",");
-              log(` Char: ${c.uuid} [${props}]`);
-              if (c.uuid.includes("2a37") && c.properties.notify) {
-                await c.startNotifications();
-                c.addEventListener("characteristicvaluechanged", (e) => {
-                  const v = e.target.value;
-                  const flags = v.getUint8(0);
-                  const hr = (flags & 1) ? v.getUint16(1, true) : v.getUint8(1);
-                  statusEl.textContent = `Pulzus: ${hr} bpm (${device.name || "BLE"})`;
-                });
-              }
-            }
-          } catch (ce) {
-            log(` Char hiba: ${ce.message}`);
-          }
+      let distStr = "-- km";
+      let incStr = "-- %";
+      if (flags & 0x0002) idx += 2; // avg speed
+      if (flags & 0x0004) { // total distance (uint24)
+        const meters = dv.getUint8(idx) | (dv.getUint8(idx + 1) << 8) | (dv.getUint8(idx + 2) << 16);
+        distStr = `${(meters / 1000).toFixed(2)} km`;
+        idx += 3;
+      }
+      if (flags & 0x0008) { // inclination & ramp angle
+        if (idx + 4 <= dv.byteLength) {
+          const inc = dv.getInt16(idx, true) * 0.1;
+          incStr = `${inc.toFixed(1)} %`;
+          idx += 4;
         }
-      } catch (err) {
-        statusEl.textContent = "Állapot: hiba vagy megszakítva";
-        log("Hiba: " + (err && err.message ? err.message : String(err)));
       }
+      document.getElementById("dstVal").textContent = `${incStr} · ${distStr}`;
+    }
+
+    async function sendFtmsCmd(bytes) {
+      if (!tmCtrlChar) { log("Nincs FTMS Control Point."); return; }
+      await tmCtrlChar.writeValue(new Uint8Array(bytes));
+      log("FTMS parancs: " + bytes.map(b => b.toString(16).padStart(2, "0")).join(" "));
+    }
+
+    document.getElementById("tmBtn").addEventListener("click", async () => {
+      try {
+        const dev = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [0x1826] }],
+          optionalServices: [0x1826, 0x180d]
+        });
+        const srv = await dev.gatt.connect();
+        const ftms = await srv.getPrimaryService(0x1826);
+        const dataChar = await ftms.getCharacteristic(0x2acd);
+        await dataChar.startNotifications();
+        dataChar.addEventListener("characteristicvaluechanged", e => parseTreadmillData(e.target.value));
+        try {
+          tmCtrlChar = await ftms.getCharacteristic(0x2acc);
+          await sendFtmsCmd([0x00]); // Request Control
+        } catch (_) { log("Control Point nem írható vagy nem elérhető."); }
+        log(`Futópad csatlakozva: ${dev.name || "FTMS"}`);
+      } catch (e) { log("Futópad hiba: " + e.message); }
+    });
+
+    document.getElementById("hrBtn").addEventListener("click", async () => {
+      try {
+        const dev = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [0x180d] }],
+          optionalServices: [0x180d]
+        });
+        const srv = await dev.gatt.connect();
+        const hrSrv = await srv.getPrimaryService(0x180d);
+        const hrChar = await hrSrv.getCharacteristic(0x2a37);
+        await hrChar.startNotifications();
+        hrChar.addEventListener("characteristicvaluechanged", e => {
+          const v = e.target.value;
+          const bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
+          document.getElementById("hrVal").textContent = `${bpm} bpm`;
+        });
+        log(`Pulzus csatlakozva: ${dev.name || "HR"}`);
+      } catch (e) { log("Pulzus hiba: " + e.message); }
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => sendFtmsCmd([0x07]));
+    document.getElementById("stopBtn").addEventListener("click", () => sendFtmsCmd([0x08, 0x01]));
+    document.getElementById("spdUp").addEventListener("click", async () => {
+      targetSpeed = Math.min(20, +(targetSpeed + 0.5).toFixed(1));
+      const raw = Math.round(targetSpeed * 100);
+      await sendFtmsCmd([0x02, raw & 0xff, (raw >> 8) & 0xff]);
+    });
+    document.getElementById("spdDown").addEventListener("click", async () => {
+      targetSpeed = Math.max(0.5, +(targetSpeed - 0.5).toFixed(1));
+      const raw = Math.round(targetSpeed * 100);
+      await sendFtmsCmd([0x02, raw & 0xff, (raw >> 8) & 0xff]);
+    });
+    document.getElementById("incUp").addEventListener("click", async () => {
+      targetIncline = Math.min(15, +(targetIncline + 1).toFixed(1));
+      const raw = Math.round(targetIncline * 10);
+      await sendFtmsCmd([0x03, raw & 0xff, (raw >> 8) & 0xff]);
+    });
+    document.getElementById("incDown").addEventListener("click", async () => {
+      targetIncline = Math.max(0, +(targetIncline - 1).toFixed(1));
+      const raw = Math.round(targetIncline * 10);
+      await sendFtmsCmd([0x03, raw & 0xff, (raw >> 8) & 0xff]);
     });
   </script>
 </body>
