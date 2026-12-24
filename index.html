@@ -23,6 +23,7 @@
     .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px; }
     .card { background:var(--card); border:1px solid #1c2a3e; border-radius:12px; padding:12px; margin-bottom:8px; }
     button { border:0; border-radius:12px; padding:12px 10px; font-weight:700; color:#051018; background:var(--acc); cursor:pointer; }
+    button.sm { padding:7px 10px; font-size:12px; border-radius:9px; }
     button:disabled { opacity:.55; cursor:not-allowed; }
     button.ok { background:var(--ok); }
     button.warn { background:var(--warn); color:#fff; }
@@ -30,11 +31,13 @@
     select, input { width:100%; padding:10px; border-radius:10px; background:#09101a; color:#fff; border:1px solid #2b3f5c; font-size:14px; }
     .view { display:none; }
     .view.active { display:block; }
-    .run-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #1c2a3e; }
+    .run-item { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1px solid #1c2a3e; }
     .run-item:last-child { border-bottom:0; }
+    .run-actions { display:flex; gap:6px; flex-wrap:wrap; }
     .small { font-size:12px; color:var(--mut); }
     .zbars { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
     .zbar { background:#09101a; border:1px solid #1e2d42; border-radius:8px; padding:6px; text-align:center; font-size:12px; }
+    canvas { width:100%; height:170px; background:#05080e; border:1px solid #1c2a3e; border-radius:10px; display:block; margin-top:8px; }
     pre { background:#05080e; border:1px solid #1c2a3e; border-radius:12px; padding:12px; min-height:220px; max-height:52vh; overflow:auto; font-size:12px; color:#b8f3ff; white-space:pre-wrap; }
     .nav { position:fixed; left:0; right:0; bottom:0; background:#0b111c; border-top:1px solid #1d2c42; display:grid; grid-template-columns:repeat(4,1fr); }
     .nav button { background:transparent; color:var(--mut); border-radius:0; padding:14px 6px; }
@@ -44,7 +47,7 @@
 </head>
 <body>
   <div class="top">
-    <strong>RunLink Pro <span class="small">v2.2</span></strong>
+    <strong>RunLink Pro <span class="small">v2.3</span></strong>
     <div class="pills">
       <span class="pill" id="tmBadge">FS-DD8C74: --</span>
       <span class="pill" id="hrBadge">Forerunner: --</span>
@@ -127,14 +130,27 @@
         <input type="checkbox" id="soundChk" checked style="width:auto" />
         Hangjelzés blokkváltáskor
       </label>
+      <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:6px">
+        <input type="checkbox" id="samplesChk" checked style="width:auto" />
+        Másodperces minták mentése (grafikonhoz)
+      </label>
     </div>
     <div class="card" id="planBlocks"></div>
   </section>
 
   <section id="view-log" class="view">
-    <div class="grid2">
+    <div class="grid3">
       <button class="sec" onclick="exportCsv()">Export CSV</button>
       <button class="sec" onclick="exportJson()">Export JSON</button>
+      <button class="sec" onclick="document.getElementById('importFile').click()">Import JSON</button>
+    </div>
+    <input id="importFile" type="file" accept="application/json,.json" style="display:none" onchange="importJson(event)" />
+    <div class="card" id="chartCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <strong id="chartTitle">Edzésvonal (válassz egy futást)</strong>
+        <span class="small">Zöld: sebesség · Piros: pulzus</span>
+      </div>
+      <canvas id="runChart" width="640" height="170"></canvas>
     </div>
     <div class="card" id="runList">Még nincs mentett edzés.</div>
   </section>
@@ -163,9 +179,9 @@
 
     var cpChar = null, tmDevice = null, hrDevice = null, wakeLock = null;
     var targetSpeed = 0, targetInc = 0, distKm = 0, elapsedSec = 0, startedAt = 0, lastTick = 0;
-    var speedSamples = [], hrSamples = [], maxHr = 0, maxSpeed = 0, db = null, savedSignature = '';
+    var speedSamples = [], hrSamples = [], seriesSamples = [], maxHr = 0, maxSpeed = 0, db = null, savedSignature = '';
     var zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 };
-    var activePlan = null, planSec = 0, lastBlockIdx = -1;
+    var activePlan = null, planSec = 0, lastBlockIdx = -1, cachedRuns = [];
 
     function log(msg) {
       var el = document.getElementById('log');
@@ -177,34 +193,23 @@
     function showErr(msg) { var b = document.getElementById('errbar'); b.style.display = 'block'; b.textContent = msg; log('HIBA: ' + msg); }
     window.onerror = function(m, s, l) { showErr(m + ' @ ' + l); };
 
-    function fmtMmSs(sec) {
-      var s = Math.max(0, Math.floor(sec || 0));
-      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-    }
+    function fmtMmSs(sec) { var s = Math.max(0, Math.floor(sec || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
     function formatPace(kmh) {
       if (!kmh || kmh < 0.2) return '--:-- /km';
       var secPerKm = Math.round(3600 / kmh);
       return Math.floor(secPerKm / 60) + ':' + String(secPerKm % 60).padStart(2, '0') + ' /km';
     }
-    function setBadge(id, text, state) {
-      var el = document.getElementById(id);
-      el.textContent = text;
-      el.className = 'pill' + (state ? ' ' + state : '');
-    }
+    function setBadge(id, text, state) { var el = document.getElementById(id); el.textContent = text; el.className = 'pill' + (state ? ' ' + state : ''); }
+    function escHtml(s) { return String(s || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
     function beep() {
       if (!document.getElementById('soundChk').checked) return;
       try {
         var Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return;
-        var ctx = new Ctx();
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = 880;
-        gain.gain.value = 0.08;
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start();
+        var ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = 880; gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(ctx.destination); osc.start();
         setTimeout(function() { osc.stop(); ctx.close(); }, 180);
       } catch (e) {}
     }
@@ -241,38 +246,19 @@
     renderPlanBlocks();
 
     function updatePlanBanner() {
-      if (!activePlan) {
-        document.getElementById('planBannerTitle').textContent = 'Szabad futás';
-        document.getElementById('planBannerMeta').textContent = 'Terv: nincs aktív';
-        return;
-      }
+      if (!activePlan) { document.getElementById('planBannerTitle').textContent = 'Szabad futás'; document.getElementById('planBannerMeta').textContent = 'Terv: nincs aktív'; return; }
       var blocks = activePlan.blocks, rem = planSec, idx = blocks.length - 1, cur = blocks[idx];
-      for (var i = 0; i < blocks.length; i++) {
-        if (!blocks[i].sec || rem < blocks[i].sec) { cur = blocks[i]; idx = i; break; }
-        rem -= blocks[i].sec;
-      }
-      if (idx !== lastBlockIdx) {
-        if (lastBlockIdx !== -1) { beep(); log('Terv blokk váltás: ' + cur.name); }
-        lastBlockIdx = idx;
-      }
+      for (var i = 0; i < blocks.length; i++) { if (!blocks[i].sec || rem < blocks[i].sec) { cur = blocks[i]; idx = i; break; } rem -= blocks[i].sec; }
+      if (idx !== lastBlockIdx) { if (lastBlockIdx !== -1) { beep(); log('Terv blokk váltás: ' + cur.name); } lastBlockIdx = idx; }
       document.getElementById('planBannerTitle').textContent = (idx + 1) + '/' + blocks.length + ' · ' + cur.name + ' (' + cur.zone + ')';
       document.getElementById('planBannerMeta').textContent = cur.sec ? ('Hátra: ' + fmtMmSs(cur.sec - rem)) : 'Terv aktív';
     }
-    function startPlan() {
-      var key = document.getElementById('planSelect').value;
-      activePlan = { key: key, blocks: PLANS[key] };
-      planSec = 0; lastBlockIdx = -1;
-      updatePlanBanner();
-      showTab('view-live');
-      log('Terv elindítva: ' + key);
-    }
+    function startPlan() { var key = document.getElementById('planSelect').value; activePlan = { key: key, blocks: PLANS[key] }; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); showTab('view-live'); log('Terv elindítva: ' + key); }
     function stopPlan() { activePlan = null; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); }
 
     function renderZoneBars() {
       var zs = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
-      document.getElementById('liveZones').innerHTML = zs.map(function(z) {
-        return '<div class="zbar">' + z + ': ' + fmtMmSs(zoneSec[z]) + '</div>';
-      }).join('');
+      document.getElementById('liveZones').innerHTML = zs.map(function(z) { return '<div class="zbar">' + z + ': ' + fmtMmSs(zoneSec[z]) + '</div>'; }).join('');
     }
 
     function openDb(cb) {
@@ -305,10 +291,10 @@
         var avgH = hrSamples.length ? Math.round(hrSamples.reduce(function(a,b){return a+b;},0)/hrSamples.length) : 0;
         var tx = d.transaction('runs', 'readwrite');
         tx.objectStore('runs').add({
-          startedAt: startedAt || Date.now(),
-          elapsedSec: elapsedSec, distKm: distKm,
-          avgSpeed: avgS, maxSpeed: maxSpeed, avgHr: avgH, maxHr: maxHr,
-          zones: { Z1: zoneSec.Z1, Z2: zoneSec.Z2, Z3: zoneSec.Z3, Z4: zoneSec.Z4, Z5: zoneSec.Z5 }
+          startedAt: startedAt || Date.now(), elapsedSec: elapsedSec, distKm: distKm,
+          avgSpeed: avgS, maxSpeed: maxSpeed, avgHr: avgH, maxHr: maxHr, note: '',
+          zones: { Z1: zoneSec.Z1, Z2: zoneSec.Z2, Z3: zoneSec.Z3, Z4: zoneSec.Z4, Z5: zoneSec.Z5 },
+          samples: seriesSamples.slice(-600)
         });
         tx.oncomplete = function() {
           savedSignature = sig; hideErr(); syncSaveButton();
@@ -326,17 +312,80 @@
       });
     }
 
+    function drawChart(run) {
+      var c = document.getElementById('runChart'), ctx = c.getContext('2d');
+      var w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#1d2c42'; ctx.lineWidth = 1;
+      for (var g = 1; g < 4; g++) { var y = (h / 4) * g; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      var s = (run && Array.isArray(run.samples)) ? run.samples : [];
+      document.getElementById('chartTitle').textContent = run ? ('Edzésvonal: ' + new Date(run.startedAt).toLocaleString('hu-HU')) : 'Edzésvonal (nincs minta)';
+      if (s.length < 2) {
+        ctx.fillStyle = '#8fa3ba'; ctx.font = '13px system-ui';
+        ctx.fillText('Ehhez a futáshoz nincs másodperces minta.', 16, h / 2);
+        return;
+      }
+      var maxSpd = Math.max(10, run.maxSpeed || 0), maxBpm = Math.max(150, run.maxHr || 0);
+      function plot(key, color, maxV) {
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+        for (var i = 0; i < s.length; i++) {
+          var x = (i / (s.length - 1)) * (w - 20) + 10;
+          var val = Number(s[i][key]) || 0;
+          var py = h - 14 - (Math.min(val, maxV) / maxV) * (h - 28);
+          if (i === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+        }
+        ctx.stroke();
+      }
+      plot('s', '#10b981', maxSpd);
+      plot('h', '#f87171', maxBpm);
+    }
+
+    function editNote(id) {
+      var cur = cachedRuns.find(function(x){ return x.id === id; });
+      var note = prompt('Megjegyzés a futáshoz (pl. cipő, érzet):', (cur && cur.note) || '');
+      if (note === null) return;
+      openDb(function(d) {
+        var store = d.transaction('runs', 'readwrite').objectStore('runs');
+        var req = store.get(id);
+        req.onsuccess = function() {
+          var rec = req.result; if (!rec) return;
+          rec.note = note.trim();
+          store.put(rec).onsuccess = function() { renderRuns(); };
+        };
+      });
+    }
+
+    function deleteRun(id) {
+      if (!confirm('Törlöd ezt a mentett futást?')) return;
+      openDb(function(d) {
+        var tx = d.transaction('runs', 'readwrite');
+        tx.objectStore('runs').delete(id);
+        tx.oncomplete = function() { renderRuns(); log('Futás törölve: #' + id); };
+      });
+    }
+
     function renderRuns() {
       loadRuns(function(runs) {
+        cachedRuns = runs;
         var el = document.getElementById('runList');
-        if (!runs.length) { el.textContent = 'Még nincs mentett edzés.'; return; }
+        if (!runs.length) { el.textContent = 'Még nincs mentett edzés.'; drawChart(null); return; }
+        drawChart(runs[0]);
         el.innerHTML = runs.map(function(r) {
           var z = r.zones || {};
           var zTxt = 'Z1:' + fmtMmSs(z.Z1) + ' Z2:' + fmtMmSs(z.Z2) + ' Z3:' + fmtMmSs(z.Z3) + ' Z4:' + fmtMmSs(z.Z4) + ' Z5:' + fmtMmSs(z.Z5);
-          return '<div class="run-item"><div><strong>' + new Date(r.startedAt).toLocaleString('hu-HU') + '</strong><div class="small">' + Number(r.distKm).toFixed(2) + ' km · ' + r.elapsedSec + ' mp · Átlag: ' + formatPace(Number(r.avgSpeed) || 0) + ' · HR: ' + (r.avgHr || '--') + '</div><div class="small">' + zTxt + '</div></div></div>';
+          return '<div class="run-item"><div><strong>' + new Date(r.startedAt).toLocaleString('hu-HU') + '</strong>' +
+            '<div class="small">' + Number(r.distKm).toFixed(2) + ' km · ' + r.elapsedSec + ' mp · Átlag: ' + formatPace(Number(r.avgSpeed) || 0) + ' · HR: ' + (r.avgHr || '--') + '</div>' +
+            '<div class="small">' + zTxt + '</div>' +
+            (r.note ? '<div class="small" style="color:#a7f3d0">Megjegyzés: ' + escHtml(r.note) + '</div>' : '') +
+            '</div><div class="run-actions">' +
+            '<button class="sec sm" onclick="selectChart(' + r.id + ')">Grafikon</button>' +
+            '<button class="sec sm" onclick="editNote(' + r.id + ')">Jegyzet</button>' +
+            '<button class="warn sm" onclick="deleteRun(' + r.id + ')">Törlés</button>' +
+            '</div></div>';
         }).join('');
       });
     }
+    function selectChart(id) { var r = cachedRuns.find(function(x){ return x.id === id; }); if (r) drawChart(r); }
 
     function download(name, text, type) {
       var blob = new Blob([text], { type: type });
@@ -345,48 +394,53 @@
     function exportJson() { loadRuns(function(r) { download('runlink-runs.json', JSON.stringify(r, null, 2), 'application/json'); }); }
     function exportCsv() {
       loadRuns(function(r) {
-        var lines = ['started_at,elapsed_sec,dist_km,avg_speed,max_speed,avg_hr,max_hr,z1_sec,z2_sec,z3_sec,z4_sec,z5_sec'];
+        var lines = ['started_at,elapsed_sec,dist_km,avg_speed,max_speed,avg_hr,max_hr,z1_sec,z2_sec,z3_sec,z4_sec,z5_sec,note'];
         for (var i = 0; i < r.length; i++) {
           var z = r[i].zones || {};
-          lines.push([new Date(r[i].startedAt).toISOString(), r[i].elapsedSec, r[i].distKm, r[i].avgSpeed, r[i].maxSpeed, r[i].avgHr, r[i].maxHr, z.Z1||0, z.Z2||0, z.Z3||0, z.Z4||0, z.Z5||0].join(','));
+          lines.push([new Date(r[i].startedAt).toISOString(), r[i].elapsedSec, r[i].distKm, r[i].avgSpeed, r[i].maxSpeed, r[i].avgHr, r[i].maxHr, z.Z1||0, z.Z2||0, z.Z3||0, z.Z4||0, z.Z5||0, '"' + String(r[i].note || '').replace(/"/g, '""') + '"'].join(','));
         }
         download('runlink-runs.csv', lines.join('\n'), 'text/csv');
       });
     }
+    function importJson(ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function() {
+        try {
+          var arr = JSON.parse(reader.result);
+          if (!Array.isArray(arr)) return showErr('Import: érvénytelen JSON lista.');
+          openDb(function(d) {
+            var tx = d.transaction('runs', 'readwrite'), store = tx.objectStore('runs'), count = 0;
+            for (var i = 0; i < arr.length; i++) {
+              var item = Object.assign({}, arr[i]); delete item.id;
+              store.add(item); count++;
+            }
+            tx.oncomplete = function() { hideErr(); log('Importálva: ' + count + ' futás'); renderRuns(); };
+          });
+        } catch (e) { showErr('Import hiba: ' + e.message); }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
 
     function resetRun() {
-      distKm = 0; elapsedSec = 0; startedAt = 0; speedSamples = []; hrSamples = []; maxHr = 0; maxSpeed = 0; savedSignature = '';
+      distKm = 0; elapsedSec = 0; startedAt = 0; speedSamples = []; hrSamples = []; seriesSamples = []; maxHr = 0; maxSpeed = 0; savedSignature = '';
       zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }; planSec = 0; lastBlockIdx = -1;
-      document.getElementById('timeVal').textContent = '00:00';
-      document.getElementById('distVal').textContent = 'Táv: 0.00 km';
-      document.getElementById('avgPaceVal').textContent = 'Átlag: --:-- /km';
-      document.getElementById('stVal').textContent = 'Készenlét';
-      renderZoneBars(); updatePlanBanner(); syncSaveButton();
-      log('Futás számlálók nullázva');
+      document.getElementById('timeVal').textContent = '00:00'; document.getElementById('distVal').textContent = 'Táv: 0.00 km';
+      document.getElementById('avgPaceVal').textContent = 'Átlag: --:-- /km'; document.getElementById('stVal').textContent = 'Készenlét';
+      renderZoneBars(); updatePlanBanner(); syncSaveButton(); log('Futás számlálók nullázva');
     }
 
-    function toHex(dv) {
-      var arr = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), out = [];
-      for (var i = 0; i < arr.length; i++) out.push(arr[i].toString(16).padStart(2, '0'));
-      return out.join(' ');
-    }
-
+    function toHex(dv) { var arr = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), out = []; for (var i = 0; i < arr.length; i++) out.push(arr[i].toString(16).padStart(2, '0')); return out.join(' '); }
     async function writeCp(bytes) {
       if (!cpChar) return log('0x2AD9 nincs csatlakoztatva.');
       await (cpChar.writeValueWithoutResponse ? cpChar.writeValueWithoutResponse(bytes) : cpChar.writeValue(bytes));
       log('TX 0x2AD9: ' + Array.from(bytes).map(function(x){return x.toString(16).padStart(2,'0');}).join(' '));
     }
     function stopBelt() { writeCp(new Uint8Array([0x08, 0x01])); }
-    function stepSpeed(d) {
-      targetSpeed = Math.max(0, targetSpeed + d);
-      var buf = new Uint8Array(3); buf[0] = 0x02; new DataView(buf.buffer).setUint16(1, targetSpeed, true);
-      writeCp(buf);
-    }
-    function stepInc(d) {
-      targetInc += d;
-      var buf = new Uint8Array(3); buf[0] = 0x03; new DataView(buf.buffer).setInt16(1, targetInc, true);
-      writeCp(buf);
-    }
+    function stepSpeed(d) { targetSpeed = Math.max(0, targetSpeed + d); var buf = new Uint8Array(3); buf[0] = 0x02; new DataView(buf.buffer).setUint16(1, targetSpeed, true); writeCp(buf); }
+    function stepInc(d) { targetInc += d; var buf = new Uint8Array(3); buf[0] = 0x03; new DataView(buf.buffer).setInt16(1, targetInc, true); writeCp(buf); }
 
     async function connectTreadmill() {
       log('Futópad gomb');
@@ -394,34 +448,22 @@
       try {
         var dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0x1826, 0x180d] });
         tmDevice = dev;
-        dev.addEventListener('gattserverdisconnected', function() {
-          cpChar = null;
-          setBadge('tmBadge', (dev.name || 'FTMS') + ': bontva (újra)', 'warn');
-          document.getElementById('stVal').textContent = 'Megszakadt';
-          log('Futópad kapcsolat megszakadt');
-        });
-        var srv = await dev.gatt.connect();
-        var ftms = await srv.getPrimaryService(0x1826);
-        var dataCh = await ftms.getCharacteristic(0x2acd);
+        dev.addEventListener('gattserverdisconnected', function() { cpChar = null; setBadge('tmBadge', (dev.name || 'FTMS') + ': bontva (újra)', 'warn'); document.getElementById('stVal').textContent = 'Megszakadt'; log('Futópad kapcsolat megszakadt'); });
+        var srv = await dev.gatt.connect(), ftms = await srv.getPrimaryService(0x1826), dataCh = await ftms.getCharacteristic(0x2acd);
         await dataCh.startNotifications();
         dataCh.addEventListener('characteristicvaluechanged', function(e) {
           var dv = e.target.value;
           if (dv.byteLength === 19) {
-            var raw = dv.getUint16(2, true);
-            var kmh = raw / 100;
-            var b0 = dv.getUint8(0), b1 = dv.getUint8(1), b18 = dv.getUint8(18);
+            var raw = dv.getUint16(2, true), kmh = raw / 100;
             document.getElementById('speedVal').textContent = kmh.toFixed(1);
             document.getElementById('paceVal').textContent = formatPace(kmh);
-            document.getElementById('pktInfo').textContent = '0x2ACD bontás: flags=' + b0.toString(16) + ' ' + b1.toString(16) + ' · spd=' + kmh.toFixed(1) + ' · tail=' + b18.toString(16);
+            document.getElementById('pktInfo').textContent = '0x2ACD bontás: flags=' + dv.getUint8(0).toString(16) + ' ' + dv.getUint8(1).toString(16) + ' · spd=' + kmh.toFixed(1) + ' · tail=' + dv.getUint8(18).toString(16);
             targetSpeed = raw;
           }
           if (Date.now() - lastTick > 900) { lastTick = Date.now(); log('0x2ACD len=' + dv.byteLength + ' hex=' + toHex(dv)); }
         });
         try { cpChar = await ftms.getCharacteristic(0x2ad9); await cpChar.startNotifications(); document.getElementById('cpVal').textContent = '0x2AD9: kész'; } catch (e) {}
-        hideErr();
-        setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok');
-        document.getElementById('stVal').textContent = 'Csatlakozva';
-        requestWakeLock();
+        hideErr(); setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok'); document.getElementById('stVal').textContent = 'Csatlakozva'; requestWakeLock();
       } catch (e) { showErr('Futópad: ' + (e.message || e)); }
     }
 
@@ -431,25 +473,16 @@
       try {
         var dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
         hrDevice = dev;
-        dev.addEventListener('gattserverdisconnected', function() {
-          setBadge('hrBadge', (dev.name || 'HR') + ': bontva (újra)', 'warn');
-          log('Pulzus kapcsolat megszakadt');
-        });
-        var srv = await dev.gatt.connect();
-        var hrSrv = await srv.getPrimaryService(0x180d);
-        var ch = await hrSrv.getCharacteristic(0x2a37);
+        dev.addEventListener('gattserverdisconnected', function() { setBadge('hrBadge', (dev.name || 'HR') + ': bontva (újra)', 'warn'); log('Pulzus kapcsolat megszakadt'); });
+        var srv = await dev.gatt.connect(), hrSrv = await srv.getPrimaryService(0x180d), ch = await hrSrv.getCharacteristic(0x2a37);
         await ch.startNotifications();
         ch.addEventListener('characteristicvaluechanged', function(e) {
-          var v = e.target.value;
-          var bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
+          var v = e.target.value, bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
           document.getElementById('hrVal').textContent = bpm;
-          var maxH = Number(document.getElementById('maxHrInput').value) || 185;
-          var p = bpm / maxH;
+          var maxH = Number(document.getElementById('maxHrInput').value) || 185, p = bpm / maxH;
           document.getElementById('zoneVal').textContent = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
         });
-        hideErr();
-        setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok');
-        requestWakeLock();
+        hideErr(); setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok'); requestWakeLock();
       } catch (e) { showErr('Pulzus: ' + (e.message || e)); }
     }
 
@@ -462,12 +495,11 @@
         var hr = Number(document.getElementById('hrVal').textContent) || 0;
         if (hr > 30) {
           hrSamples.push(hr); if (hr > maxHr) maxHr = hr;
-          var maxH = Number(document.getElementById('maxHrInput').value) || 185;
-          var p = hr / maxH;
+          var maxH = Number(document.getElementById('maxHrInput').value) || 185, p = hr / maxH;
           var z = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
-          zoneSec[z] = (zoneSec[z] || 0) + 1;
-          renderZoneBars();
+          zoneSec[z] = (zoneSec[z] || 0) + 1; renderZoneBars();
         }
+        if (document.getElementById('samplesChk').checked) seriesSamples.push({ t: elapsedSec, s: Number(kmh.toFixed(2)), h: hr || 0 });
         if (activePlan) { planSec++; updatePlanBanner(); }
         var avgKmh = distKm > 0 && elapsedSec > 0 ? (distKm / (elapsedSec / 3600)) : 0;
         document.getElementById('timeVal').textContent = fmtMmSs(elapsedSec);
@@ -478,23 +510,17 @@
     }, 1000);
 
     function copyLog() {
-      var btn = document.getElementById('btnCopy');
-      var txt = document.getElementById('log').textContent || '';
+      var btn = document.getElementById('btnCopy'), txt = document.getElementById('log').textContent || '';
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(function() {
-          btn.textContent = 'Másolva ✓';
-          setTimeout(function() { btn.textContent = 'Napló másolása'; }, 1500);
-        });
+        navigator.clipboard.writeText(txt).then(function() { btn.textContent = 'Másolva ✓'; setTimeout(function() { btn.textContent = 'Napló másolása'; }, 1500); });
       }
     }
     function clearLog() { document.getElementById('log').textContent = ''; hideErr(); }
 
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-      navigator.serviceWorker.getRegistrations().then(function(rs) {
-        for (var i = 0; i < rs.length; i++) rs[i].unregister();
-      });
+      navigator.serviceWorker.getRegistrations().then(function(rs) { for (var i = 0; i < rs.length; i++) rs[i].unregister(); });
     }
-    log('BOOT OK v2.2 | BT=' + Boolean(navigator.bluetooth));
+    log('BOOT OK v2.3 | BT=' + Boolean(navigator.bluetooth));
   </script>
 </body>
 </html>
