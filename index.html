@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="hu">
 <head>
@@ -393,4 +392,109 @@
       log('Futópad gomb');
       if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
       try {
-        var dev = a
+        var dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0x1826, 0x180d] });
+        tmDevice = dev;
+        dev.addEventListener('gattserverdisconnected', function() {
+          cpChar = null;
+          setBadge('tmBadge', (dev.name || 'FTMS') + ': bontva (újra)', 'warn');
+          document.getElementById('stVal').textContent = 'Megszakadt';
+          log('Futópad kapcsolat megszakadt');
+        });
+        var srv = await dev.gatt.connect();
+        var ftms = await srv.getPrimaryService(0x1826);
+        var dataCh = await ftms.getCharacteristic(0x2acd);
+        await dataCh.startNotifications();
+        dataCh.addEventListener('characteristicvaluechanged', function(e) {
+          var dv = e.target.value;
+          if (dv.byteLength === 19) {
+            var raw = dv.getUint16(2, true);
+            var kmh = raw / 100;
+            var b0 = dv.getUint8(0), b1 = dv.getUint8(1), b18 = dv.getUint8(18);
+            document.getElementById('speedVal').textContent = kmh.toFixed(1);
+            document.getElementById('paceVal').textContent = formatPace(kmh);
+            document.getElementById('pktInfo').textContent = '0x2ACD bontás: flags=' + b0.toString(16) + ' ' + b1.toString(16) + ' · spd=' + kmh.toFixed(1) + ' · tail=' + b18.toString(16);
+            targetSpeed = raw;
+          }
+          if (Date.now() - lastTick > 900) { lastTick = Date.now(); log('0x2ACD len=' + dv.byteLength + ' hex=' + toHex(dv)); }
+        });
+        try { cpChar = await ftms.getCharacteristic(0x2ad9); await cpChar.startNotifications(); document.getElementById('cpVal').textContent = '0x2AD9: kész'; } catch (e) {}
+        hideErr();
+        setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok');
+        document.getElementById('stVal').textContent = 'Csatlakozva';
+        requestWakeLock();
+      } catch (e) { showErr('Futópad: ' + (e.message || e)); }
+    }
+
+    async function connectHr() {
+      log('Pulzus gomb');
+      if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
+      try {
+        var dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
+        hrDevice = dev;
+        dev.addEventListener('gattserverdisconnected', function() {
+          setBadge('hrBadge', (dev.name || 'HR') + ': bontva (újra)', 'warn');
+          log('Pulzus kapcsolat megszakadt');
+        });
+        var srv = await dev.gatt.connect();
+        var hrSrv = await srv.getPrimaryService(0x180d);
+        var ch = await hrSrv.getCharacteristic(0x2a37);
+        await ch.startNotifications();
+        ch.addEventListener('characteristicvaluechanged', function(e) {
+          var v = e.target.value;
+          var bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
+          document.getElementById('hrVal').textContent = bpm;
+          var maxH = Number(document.getElementById('maxHrInput').value) || 185;
+          var p = bpm / maxH;
+          document.getElementById('zoneVal').textContent = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
+        });
+        hideErr();
+        setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok');
+        requestWakeLock();
+      } catch (e) { showErr('Pulzus: ' + (e.message || e)); }
+    }
+
+    setInterval(function() {
+      var kmh = Number(document.getElementById('speedVal').textContent) || 0;
+      if (kmh > 0.05) {
+        if (!startedAt) startedAt = Date.now();
+        elapsedSec++; distKm += kmh / 3600;
+        speedSamples.push(kmh); if (kmh > maxSpeed) maxSpeed = kmh;
+        var hr = Number(document.getElementById('hrVal').textContent) || 0;
+        if (hr > 30) {
+          hrSamples.push(hr); if (hr > maxHr) maxHr = hr;
+          var maxH = Number(document.getElementById('maxHrInput').value) || 185;
+          var p = hr / maxH;
+          var z = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
+          zoneSec[z] = (zoneSec[z] || 0) + 1;
+          renderZoneBars();
+        }
+        if (activePlan) { planSec++; updatePlanBanner(); }
+        var avgKmh = distKm > 0 && elapsedSec > 0 ? (distKm / (elapsedSec / 3600)) : 0;
+        document.getElementById('timeVal').textContent = fmtMmSs(elapsedSec);
+        document.getElementById('distVal').textContent = 'Táv: ' + distKm.toFixed(2) + ' km';
+        document.getElementById('avgPaceVal').textContent = 'Átlag: ' + formatPace(avgKmh);
+        syncSaveButton();
+      }
+    }, 1000);
+
+    function copyLog() {
+      var btn = document.getElementById('btnCopy');
+      var txt = document.getElementById('log').textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function() {
+          btn.textContent = 'Másolva ✓';
+          setTimeout(function() { btn.textContent = 'Napló másolása'; }, 1500);
+        });
+      }
+    }
+    function clearLog() { document.getElementById('log').textContent = ''; hideErr(); }
+
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations().then(function(rs) {
+        for (var i = 0; i < rs.length; i++) rs[i].unregister();
+      });
+    }
+    log('BOOT OK v2.2 | BT=' + Boolean(navigator.bluetooth));
+  </script>
+</body>
+</html>
