@@ -44,10 +44,9 @@
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .kpi { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
-    .kpi .val { font-size: 19px; font-weight: 800; }
+    .kpi .val { font-size: 18px; font-weight: 800; }
     .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-    /* HR + Kért sebesség */
     .hr-zone-top {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       font-size: 12px; color: var(--muted);
@@ -68,7 +67,6 @@
     .speed-hero .val { font-size: 36px; font-weight: 800; color: #38bdf8; line-height: 1.05; }
     .speed-hero .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
 
-    /* Látványos célzóna-kiemelés */
     .zone-bar-wrap { position: relative; padding: 6px 0; margin-top: 10px; }
     .zone-bar {
       display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
@@ -111,6 +109,7 @@
       display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
       flex-shrink: 0; white-space: nowrap;
     }
+    .zone-alert { font-size: 12px; color: #ffd166; min-height: 14px; }
     .zone-status-pill {
       text-align: center; font-size: 13px; font-weight: 800;
       padding: 6px 10px; border-radius: 10px;
@@ -120,7 +119,6 @@
     .zone-status-pill.low { background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #7dd3fc; }
     .zone-status-pill.high { background: rgba(239,68,68,0.22); border-color: #ef4444; color: #fca5a5; }
 
-    /* Oszlopos edzésterv */
     .plan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .plan-legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
     .plan-legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -130,12 +128,12 @@
     .dot.todo { background: #334155; }
 
     .plan-columns {
-      display: flex; align-items: flex-end; gap: 8px; min-height: 142px;
+      display: flex; align-items: flex-end; gap: 8px; min-height: 138px;
       padding: 8px 8px 4px; background: #0d1118; border: 1px solid var(--border);
       border-radius: 12px; overflow-x: auto;
     }
     .plan-col { flex: 1 1 0; min-width: 68px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .plan-bar-slot { width: 100%; height: 92px; display: flex; align-items: flex-end; }
+    .plan-bar-slot { width: 100%; height: 88px; display: flex; align-items: flex-end; }
     .plan-bar {
       width: 100%; border-radius: 8px 8px 4px 4px; position: relative; overflow: hidden;
       border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease;
@@ -160,7 +158,7 @@
 
     button, input, select {
       border: 1px solid var(--border); background: #1a2230; color: var(--text);
-      border-radius: 12px; padding: 11px; font-size: 14px;
+      border-radius: 12px; padding: 10px; font-size: 14px;
     }
     button { font-weight: 700; cursor: pointer; }
     button.ble-btn { background: var(--ble-idle); border-color: var(--ble-border); color: #cbd5e1; padding: 9px 10px; font-size: 13px; }
@@ -224,6 +222,7 @@
         </div>
         <div class="zone-ticks" id="zoneTicks"></div>
         <div class="zone-status-pill" id="zoneStatusPill">Célzóna: Z2 · Készenlét</div>
+        <div class="zone-alert" id="zoneAlert"></div>
       </div>
 
       <div class="card">
@@ -245,7 +244,7 @@
       <div class="grid-3">
         <button class="green" id="btnStart">Indítás</button>
         <button class="orange" id="btnStop">Megállítás</button>
-        <button id="btnSave">Mentés</button>
+        <button id="btnSave">Edzés mentése</button>
       </div>
 
       <div class="grid-4">
@@ -255,13 +254,28 @@
         <div class="kpi"><div class="val" id="kpiKcal">0</div><div class="lbl">kcal</div></div>
       </div>
 
+      <div class="grid-3">
+        <div class="kpi"><div class="val" id="kpiSpeed">0.0</div><div class="lbl">km/h</div></div>
+        <div class="kpi"><div class="val" id="kpiPace">--:--</div><div class="lbl">Tempó (/km)</div></div>
+        <div class="kpi"><div class="val" id="kpiMaxHr">--</div><div class="lbl">Max HR</div></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="kpi"><div class="val" id="kpiZoneNow">--</div><div class="lbl">Aktív zóna</div></div>
+        <div class="kpi"><div class="val" id="kpiZoneDelta">--</div><div class="lbl">Zónaeltérés</div></div>
+        <div class="kpi"><div class="val" id="kpiAvgSpeed">0.0</div><div class="lbl">Átlag km/h</div></div>
+      </div>
+
       <div class="grid-2">
         <button class="ble-btn" id="btnFtms">Futópad (nincs csatlakozva)</button>
         <button class="ble-btn" id="btnHr">Pulzus (nincs csatlakozva)</button>
       </div>
 
       <div class="card" style="padding:10px 12px;">
-        <div class="muted" id="zoneTimeSummary">Zónaidő: Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</div>
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted" id="zoneTimeSummary">Zónaidő: Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</span>
+          <span class="muted">Terv vége: <b id="kpiEta">--:--</b></span>
+        </div>
         <div class="muted" id="gattStatus">0x2AD9: vár · 0x2ACD bontás: várakozás</div>
       </div>
     </section>
@@ -299,9 +313,9 @@
             <button class="mini-btn" data-range="year">Évi</button>
           </div>
           <div class="row">
-            <button class="mini-btn" id="btnExportJson">JSON</button>
-            <button class="mini-btn" id="btnExportCsv">CSV</button>
-            <button class="mini-btn orange" id="btnClearLog">Ürítés</button>
+            <button class="mini-btn" id="btnExportJson">Export JSON</button>
+            <button class="mini-btn" id="btnExportCsv">Export CSV</button>
+            <button class="mini-btn orange" id="btnClearLog">Napló ürítése</button>
           </div>
         </div>
 
@@ -312,14 +326,30 @@
           <div class="kpi"><div class="val" id="sumKcal">0</div><div class="lbl">kcal</div></div>
         </div>
 
-        <div class="muted">Időszakos bontás (km)</div>
-        <canvas id="summaryChart" width="720" height="145"></canvas>
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted" id="summaryChartTitle">Napi bontás (összes vs. &gt; 5 km/h)</span>
+          <span class="muted">Zöld: Összes km · Kék: &gt; 5 km/h km</span>
+        </div>
+        <canvas id="summaryChart" width="720" height="165"></canvas>
+
+        <div class="grid-2" id="activeRunSplit">
+          <div class="kpi" style="text-align:left;">
+            <div class="muted">Teljes futás (minden mintával)</div>
+            <div class="val" id="runTotalSummary">0.00 km · 00:00</div>
+            <div class="muted" id="runTotalMeta">Tempó: --:--/km · kcal: 0</div>
+          </div>
+          <div class="kpi" style="text-align:left;border-color:#38bdf8;">
+            <div class="muted">Aktív munka (&gt; 5 km/h, bemelegítés/levezetés nélkül)</div>
+            <div class="val" id="runActiveSummary" style="color:#38bdf8;">0.00 km · 00:00</div>
+            <div class="muted" id="runActiveMeta">Tempó: --:--/km · Arány: 0%</div>
+          </div>
+        </div>
 
         <div class="row" style="justify-content:space-between;">
-          <span class="muted" id="detailTitle">Kiválasztott futás görbéje</span>
+          <span class="muted" id="detailTitle">Napi görbe</span>
           <span class="muted">Zöld: km/h · Piros: BPM</span>
         </div>
-        <canvas id="logChart" width="720" height="160"></canvas>
+        <canvas id="logChart" width="720" height="165"></canvas>
         <div class="muted" id="detailZones">Z1–Z5: --</div>
 
         <div id="logList"></div>
@@ -359,7 +389,7 @@
         </div>
         <div id="simBlockList"></div>
         <div class="row">
-          <a href="./sim.html" style="color:#7dd3fc;">Régi külső szimulátor (sim.html) →</a>
+          <a href="./sim.html" style="color:#7dd3fc;">Szimulátor (sim.html) megnyitása →</a>
         </div>
         <pre id="serviceLog">Készenlét.</pre>
       </div>
@@ -377,6 +407,7 @@
     const PLAN_KEY = 'runlink_custom_plan_v25_cols';
     const DB_NAME = 'RunLinkDB';
     const STORE = 'runs';
+    const ACTIVE_SPEED_THRESHOLD = 5.0;
 
     const PRESETS = {
       base: [
@@ -510,20 +541,31 @@
       const avgHr = state.hrSamples.length
         ? Math.round(state.hrSamples.reduce((a, b) => a + b, 0) / state.hrSamples.length) : 0;
       document.getElementById('kpiAvgHr').textContent = avgHr || '--';
+      document.getElementById('kpiMaxHr').textContent = state.maxHrSeen || '--';
+      document.getElementById('kpiZoneNow').textContent = valid ? `Z${currentZ}` : '--';
+
+      const delta = valid ? currentZ - state.targetZone : null;
+      document.getElementById('kpiZoneDelta').textContent =
+        delta === null ? '--' : (delta === 0 ? 'OK' : (delta > 0 ? `+Z${delta}` : `-Z${Math.abs(delta)}`));
 
       const pill = document.getElementById('zoneStatusPill');
+      const alertEl = document.getElementById('zoneAlert');
       if (!valid) {
         pill.className = 'zone-status-pill';
         pill.textContent = `Célzóna: Z${state.targetZone} · Készenlét`;
+        alertEl.textContent = '';
       } else if (currentZ === state.targetZone) {
         pill.className = 'zone-status-pill ok';
         pill.textContent = `✓ Z${state.targetZone} célzónában vagy — tartsd ezt!`;
+        alertEl.textContent = '';
       } else if (currentZ < state.targetZone) {
         pill.className = 'zone-status-pill low';
         pill.textContent = `▲ Alacsony (Z${currentZ}) — gyorsíts Z${state.targetZone}-be!`;
+        alertEl.textContent = document.getElementById('autoZoneFollow').checked ? `Célzóna: Z${state.targetZone} (jelenleg Z${currentZ})` : '';
       } else {
         pill.className = 'zone-status-pill high';
         pill.textContent = `▼ Magas (Z${currentZ}) — lassíts Z${state.targetZone}-be!`;
+        alertEl.textContent = document.getElementById('autoZoneFollow').checked ? `Célzóna: Z${state.targetZone} (jelenleg Z${currentZ})` : '';
       }
     }
 
@@ -575,6 +617,7 @@
       document.getElementById('activeBlockLeft').textContent = `Hátra: ${formatMMSS(remSec)}`;
       document.getElementById('planProgressText').textContent = `Teljesítés: ${totalPct}%`;
       document.getElementById('kpiTargetSpeed').textContent = (Number(activeBlk.speed) || 0).toFixed(1);
+      document.getElementById('kpiEta').textContent = formatMMSS(Math.max(0, totalPlanSec - completedSec));
 
       if (document.getElementById('autoZoneFollow').checked) {
         const zNum = Number(String(activeBlk.zone).replace('Z', '')) || 2;
@@ -586,9 +629,17 @@
     }
 
     function updateLiveMetrics() {
+      const activeBlk = state.blocks[state.blockIdx];
+      const displaySpeed = state.ftmsConnected ? state.speed : ((state.running || state.simActive) && activeBlk ? (Number(activeBlk.speed) || 0) : state.speed);
+      const avgSpeed = state.elapsedSec > 0 ? (state.distanceKm / state.elapsedSec) * 3600 : 0;
+
+      document.getElementById('kpiSpeed').textContent = (displaySpeed || 0).toFixed(1);
+      document.getElementById('kpiPace').textContent = formatPace(displaySpeed);
       document.getElementById('kpiDist').textContent = state.distanceKm.toFixed(2);
       document.getElementById('kpiTime').textContent = formatMMSS(state.elapsedSec);
       document.getElementById('kpiKcal').textContent = Math.round(state.kcal);
+      document.getElementById('kpiAvgSpeed').textContent = avgSpeed.toFixed(1);
+
       const z = state.zoneSec;
       document.getElementById('zoneTimeSummary').textContent =
         `Zónaidő: Z1 ${z.Z1}s · Z2 ${z.Z2}s · Z3 ${z.Z3}s · Z4 ${z.Z4}s · Z5 ${z.Z5}s`;
@@ -652,18 +703,25 @@
       clearInterval(liveSimTimer);
       tickTimer = null;
       liveSimTimer = null;
+
       const pill = document.getElementById('pillState');
       pill.textContent = 'Megállítva';
       pill.classList.remove('ok');
+
       setBleButtonState('btnFtms', state.ftmsConnected, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
       setBleButtonState('btnHr', state.hrConnected, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
+      document.getElementById('pillFtms').textContent = state.ftmsConnected ? 'FS-DD8C74: OK' : 'FS-DD8C74: --';
+      document.getElementById('pillHr').textContent = state.hrConnected ? 'Forerunner: OK' : 'Forerunner: --';
+      document.getElementById('pillFtms').classList.toggle('ok', state.ftmsConnected);
+      document.getElementById('pillHr').classList.toggle('ok', state.hrConnected);
+      document.getElementById('gattStatus').textContent = '0x2AD9: vár · 0x2ACD bontás: várakozás';
       logSvc('Edzés / szimuláció leállítva.');
     };
 
     function renderBlocks() {
       localStorage.setItem(PLAN_KEY, JSON.stringify(state.blocks));
       document.getElementById('blockList').innerHTML = state.blocks.map((b, i) =>
-        `${i + 1}. <b>${b.name}</b> — ${b.min} perc · ${Number(b.speed || 8).toFixed(1)} km/h · ${b.zone}`
+        `${i + 1}. <b>${b.name}</b> — ${b.min} perc · ${Number(b.speed || 8).toFixed(1)} km/h (${formatPace(b.speed)}/km) · ${b.zone}`
       ).join('<br>');
 
       document.getElementById('simBlockList').innerHTML = state.blocks.map((b, i) =>
@@ -719,6 +777,7 @@
       setBleButtonState('btnHr', true, 'Pulzus (szimulált)', 'Pulzus (nincs csatlakozva)');
       document.getElementById('pillFtms').textContent = 'FS-DD8C74: SIM';
       document.getElementById('pillHr').textContent = 'Forerunner: SIM';
+      document.getElementById('gattStatus').textContent = '0x2AD9: szimulált · 0x2ACD bontás: aktív';
       logSvc(`Belső élő szimuláció indítva (${mult}x).`);
 
       let step = 0;
@@ -775,7 +834,7 @@
       return new Promise(r => req.onsuccess = () => r(req.result.reverse()));
     }
 
-    // Napló: napi / heti / havi / évi összesítő + görbe + lista
+    // Napló: Napi / Heti / Havi / Évi + > 5 km/h bontás
     document.querySelectorAll('#logRangeTabs button').forEach(btn => {
       btn.addEventListener('click', () => {
         logRange = btn.dataset.range;
@@ -807,26 +866,85 @@
       return Number.isNaN(ts.getTime()) ? new Date() : ts;
     }
 
-    function drawSummaryChart(buckets) {
+    function computeRunMetrics(run) {
+      const samples = Array.isArray(run.samples) ? run.samples : [];
+      let totalSec = Number(run.durationSec) || 0;
+      let totalKm = Number(run.distanceKm) || 0;
+      let activeSec = 0;
+      let activeKm = 0;
+
+      if (samples.length > 1) {
+        let sTotSec = 0, sTotKm = 0;
+        for (let i = 1; i < samples.length; i++) {
+          const prev = samples[i - 1];
+          const curr = samples[i];
+          const dt = Math.max(1, (Number(curr.t) || i) - (Number(prev.t) || (i - 1)));
+          const spd = Number(curr.speed ?? prev.speed) || 0;
+          const segKm = (spd * dt) / 3600;
+
+          sTotSec += dt;
+          sTotKm += segKm;
+          if (spd > ACTIVE_SPEED_THRESHOLD) {
+            activeSec += dt;
+            activeKm += segKm;
+          }
+        }
+        if (!run.durationSec) totalSec = sTotSec;
+        if (!run.distanceKm) totalKm = sTotKm;
+      } else if (samples.length === 1) {
+        const spd = Number(samples[0].speed) || 0;
+        if (spd > ACTIVE_SPEED_THRESHOLD) {
+          activeSec = totalSec;
+          activeKm = totalKm;
+        }
+      }
+
+      const activeAvgSpeed = activeSec > 0 ? (activeKm / activeSec) * 3600 : 0;
+      const totalAvgSpeed = totalSec > 0 ? (totalKm / totalSec) * 3600 : 0;
+
+      return {
+        totalSec,
+        totalKm,
+        totalPace: formatPace(totalAvgSpeed),
+        activeSec,
+        activeKm,
+        activePace: formatPace(activeAvgSpeed),
+        activeRatioPct: totalKm > 0 ? Math.round((activeKm / totalKm) * 100) : 0
+      };
+    }
+
+    function drawSummaryChart(buckets, isDaily) {
       const c = document.getElementById('summaryChart');
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, c.width, c.height);
       if (!buckets.length) return;
-      const maxVal = Math.max(1, ...buckets.map(b => b.km));
-      const gap = 10;
-      const barW = Math.max(18, (c.width - gap * (buckets.length + 1)) / buckets.length);
+
+      const maxVal = Math.max(1, ...buckets.map(b => Math.max(b.totalKm, b.activeKm)));
+      const gap = 12;
+      const groupW = Math.max(32, (c.width - gap * (buckets.length + 1)) / buckets.length);
+      const barW = Math.max(10, (groupW - 4) / 2);
+
       buckets.forEach((b, i) => {
-        const h = (b.km / maxVal) * (c.height - 34);
-        const x = gap + i * (barW + gap);
-        const y = c.height - h - 22;
+        const x0 = gap + i * (groupW + gap);
+        const hTot = (b.totalKm / maxVal) * (c.height - 38);
+        const hAct = (b.activeKm / maxVal) * (c.height - 38);
+        const yTot = c.height - hTot - 22;
+        const yAct = c.height - hAct - 22;
+
         ctx.fillStyle = '#22c55e';
-        ctx.fillRect(x, y, barW, h);
+        ctx.fillRect(x0, yTot, barW, hTot);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(x0 + barW + 4, yAct, barW, hAct);
+
         ctx.fillStyle = '#eef2f7';
-        ctx.font = '11px system-ui, sans-serif';
+        ctx.font = '10px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(b.km.toFixed(1), x + barW / 2, Math.max(12, y - 4));
+        ctx.fillText(`${b.activeKm.toFixed(1)}`, x0 + groupW / 2, Math.max(12, Math.min(yTot, yAct) - 4));
+
         ctx.fillStyle = '#9fb0c7';
-        ctx.fillText(b.label.slice(-5), x + barW / 2, c.height - 6);
+        const lbl = isDaily ? b.label.slice(-5) : b.label;
+        ctx.fillText(lbl, x0 + groupW / 2, c.height - 6);
       });
     }
 
@@ -858,12 +976,18 @@
     }
 
     function renderLogAnalytics() {
+      const isDaily = logRange === 'day';
       const nowKey = getPeriodKey(new Date(), logRange);
       const filtered = cachedRuns.filter(r => getPeriodKey(parseRunDate(r), logRange) === nowKey);
       const source = filtered.length ? filtered : cachedRuns;
 
-      const totalKm = source.reduce((a, r) => a + (Number(r.distanceKm) || 0), 0);
-      const totalSec = source.reduce((a, r) => a + (Number(r.durationSec) || 0), 0);
+      const metricsList = cachedRuns.map(r => ({ run: r, m: computeRunMetrics(r) }));
+      const sourceMetrics = source.map(r => computeRunMetrics(r));
+
+      const totalKm = sourceMetrics.reduce((a, x) => a + x.totalKm, 0);
+      const totalSec = sourceMetrics.reduce((a, x) => a + x.totalSec, 0);
+      const activeKm = sourceMetrics.reduce((a, x) => a + x.activeKm, 0);
+      const activeSec = sourceMetrics.reduce((a, x) => a + x.activeSec, 0);
       const totalKcal = source.reduce((a, r) => a + (Number(r.kcal) || 0), 0);
       const avgSpeed = totalSec > 0 ? (totalKm / totalSec) * 3600 : 0;
 
@@ -872,37 +996,68 @@
       document.getElementById('sumPace').textContent = formatPace(avgSpeed);
       document.getElementById('sumKcal').textContent = Math.round(totalKcal);
 
+      const rangeLabels = {
+        day: 'Napi bontás (összes vs. > 5 km/h)',
+        week: 'Heti összesítés (összes vs. > 5 km/h)',
+        month: 'Havi összesítés (összes vs. > 5 km/h)',
+        year: 'Évi összesítés (összes vs. > 5 km/h)'
+      };
+      document.getElementById('summaryChartTitle').textContent = rangeLabels[logRange] || rangeLabels.day;
+
       const map = new Map();
-      cachedRuns.forEach(r => {
-        const key = getPeriodKey(parseRunDate(r), logRange);
-        const prev = map.get(key) || { label: key, km: 0 };
-        prev.km += Number(r.distanceKm) || 0;
+      metricsList.forEach(({ run, m }) => {
+        const key = getPeriodKey(parseRunDate(run), logRange);
+        const prev = map.get(key) || { label: key, totalKm: 0, activeKm: 0, activeSec: 0 };
+        prev.totalKm += m.totalKm;
+        prev.activeKm += m.activeKm;
+        prev.activeSec += m.activeSec;
         map.set(key, prev);
       });
-      drawSummaryChart(Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label)).slice(-8));
+      const buckets = Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label)).slice(-8);
+      drawSummaryChart(buckets, isDaily);
 
-      const activeRun = cachedRuns[selectedRunIdx] || cachedRuns[0];
-      if (activeRun) {
-        document.getElementById('detailTitle').textContent = `Görbe · ${activeRun.date} (${activeRun.label || 'Futás'})`;
-        drawChart(activeRun.samples || []);
-        const z = activeRun.zoneSec || {};
-        document.getElementById('detailZones').textContent =
-          `Zónák: Z1 ${z.Z1 || 0}s · Z2 ${z.Z2 || 0}s · Z3 ${z.Z3 || 0}s · Z4 ${z.Z4 || 0}s · Z5 ${z.Z5 || 0}s`;
+      const splitBox = document.getElementById('activeRunSplit');
+      const detailChart = document.getElementById('logChart');
+      const detailTitle = document.getElementById('detailTitle');
+      const detailZones = document.getElementById('detailZones');
+
+      if (isDaily) {
+        splitBox.style.display = 'grid';
+        detailChart.style.display = 'block';
+        const picked = metricsList[selectedRunIdx] || metricsList[0];
+        if (picked) {
+          const { run, m } = picked;
+          document.getElementById('runTotalSummary').textContent = `${m.totalKm.toFixed(2)} km · ${formatMMSS(m.totalSec)}`;
+          document.getElementById('runTotalMeta').textContent = `Tempó: ${m.totalPace}/km · kcal: ${run.kcal || 0}`;
+          document.getElementById('runActiveSummary').textContent = `${m.activeKm.toFixed(2)} km · ${formatMMSS(m.activeSec)}`;
+          document.getElementById('runActiveMeta').textContent = `Tempó: ${m.activePace}/km · Arány: ${m.activeRatioPct}%`;
+
+          detailTitle.textContent = `Napi görbe · ${run.date} (${run.label || 'Futás'})`;
+          drawChart(run.samples || []);
+          const z = run.zoneSec || {};
+          detailZones.textContent = `Zónák: Z1 ${z.Z1 || 0}s · Z2 ${z.Z2 || 0}s · Z3 ${z.Z3 || 0}s · Z4 ${z.Z4 || 0}s · Z5 ${z.Z5 || 0}s`;
+        } else {
+          detailTitle.textContent = 'Napi görbe';
+          drawChart([]);
+          detailZones.textContent = 'Z1–Z5: --';
+        }
       } else {
-        document.getElementById('detailTitle').textContent = 'Kiválasztott futás görbéje';
-        drawChart([]);
-        document.getElementById('detailZones').textContent = 'Z1–Z5: --';
+        splitBox.style.display = 'none';
+        detailChart.style.display = 'none';
+        const ratio = totalKm > 0 ? Math.round((activeKm / totalKm) * 100) : 0;
+        detailTitle.textContent = `${rangeLabels[logRange]} — > 5 km/h táv: ${activeKm.toFixed(2)} km (${ratio}%) · idő: ${formatMMSS(activeSec)}`;
+        detailZones.textContent = `Időszak összesen: ${buckets.length} egység · Részletes mintagörbe a Napi fülön érhető el.`;
       }
 
       const list = document.getElementById('logList');
-      if (!cachedRuns.length) {
+      if (!metricsList.length) {
         list.innerHTML = '<div class="muted" style="margin-top:6px;">Még nincs mentett futás.</div>';
         return;
       }
-      list.innerHTML = cachedRuns.map((r, i) => `
+      list.innerHTML = metricsList.map(({ run, m }, i) => `
         <div class="kpi" style="text-align:left;margin-top:6px;cursor:pointer;${i === selectedRunIdx ? 'border-color:#38bdf8;' : ''}" onclick="selectRun(${i})">
-          <b>${r.date}</b> · <span class="muted">${r.label || 'Futás'}</span><br>
-          ${Number(r.distanceKm || 0).toFixed(2)} km · ${formatMMSS(r.durationSec || 0)} · Tempó: ${r.avgPace || '--:--'}/km · HR: ${r.avgHr || '--'}/${r.maxHr || '--'} · ${r.kcal || 0} kcal
+          <b>${run.date}</b> · <span class="muted">${run.label || 'Futás'}</span><br>
+          Összes: ${m.totalKm.toFixed(2)} km · <b>&gt;5 km/h: ${m.activeKm.toFixed(2)} km (${formatMMSS(m.activeSec)})</b> · HR: ${run.avgHr || '--'}/${run.maxHr || '--'} · ${run.kcal || 0} kcal
         </div>
       `).join('');
     }
@@ -920,12 +1075,16 @@
           setBleButtonState('btnFtms', false, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
           document.getElementById('pillFtms').textContent = 'FS-DD8C74: bontva';
           document.getElementById('pillFtms').classList.remove('ok');
+          document.getElementById('gattStatus').textContent = '0x2AD9: bontva · 0x2ACD bontás: észlelve';
+          logSvc('FTMS bontva.');
         });
         await dev.gatt.connect();
         state.ftmsConnected = true;
         setBleButtonState('btnFtms', true, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
         document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK';
         document.getElementById('pillFtms').classList.add('ok');
+        document.getElementById('gattStatus').textContent = '0x2AD9: kész · 0x2ACD bontás: figyelve';
+        logSvc('FTMS csatlakoztatva: ' + (dev.name || 'FS-DD8C74'));
       } catch (e) { logSvc('FTMS hiba: ' + e.message); }
     };
 
@@ -938,6 +1097,7 @@
           setBleButtonState('btnHr', false, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
           document.getElementById('pillHr').textContent = 'Forerunner: bontva';
           document.getElementById('pillHr').classList.remove('ok');
+          logSvc('HR bontva.');
         });
         const srv = await dev.gatt.connect();
         const svc = await srv.getPrimaryService(0x180d);
@@ -952,6 +1112,7 @@
         setBleButtonState('btnHr', true, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
         document.getElementById('pillHr').textContent = 'Forerunner: OK';
         document.getElementById('pillHr').classList.add('ok');
+        logSvc('HR értesítés aktív.');
       } catch (e) { logSvc('HR hiba: ' + e.message); }
     };
 
@@ -975,6 +1136,10 @@
         kcal: Math.round(state.kcal),
         zoneSec: { ...state.zoneSec },
         blocks: state.blocks,
+        devices: {
+          ftms: state.ftmsDevice?.name || 'FS-DD8C74',
+          hr: state.hrDevice?.name || 'Forerunner'
+        },
         samples: state.samples.length ? state.samples : [{ t: 1, speed: 8.5, hr: 142, zone: 'Z3' }]
       });
       logSvc('Mentve IndexedDB-be: ' + label);
