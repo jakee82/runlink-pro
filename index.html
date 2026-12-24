@@ -47,7 +47,7 @@
 </head>
 <body>
   <div class="top">
-    <strong>RunLink Pro <span class="small">v2.3</span></strong>
+    <strong>RunLink Pro <span class="small">v2.4</span></strong>
     <div class="pills">
       <span class="pill" id="tmBadge">FS-DD8C74: --</span>
       <span class="pill" id="hrBadge">Forerunner: --</span>
@@ -119,6 +119,7 @@
             <option value="free">Szabad futás</option>
             <option value="base30">30p alap állóképesség (Z2)</option>
             <option value="tempo25">25p bemelegítés + tempó</option>
+            <option value="custom">Egyedi intervallum</option>
           </select>
         </div>
       </div>
@@ -134,7 +135,28 @@
         <input type="checkbox" id="samplesChk" checked style="width:auto" />
         Másodperces minták mentése (grafikonhoz)
       </label>
+      <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:6px">
+        <input type="checkbox" id="autoReconnChk" checked style="width:auto" />
+        Automatikus BLE-újracsatlakozás (GATT)
+      </label>
     </div>
+
+    <div class="card">
+      <strong>Egyedi blokk hozzáadása</strong>
+      <div class="grid3" style="margin-top:8px">
+        <input id="customName" placeholder="Blokk neve (pl. Tempó)" />
+        <input id="customMin" type="number" min="1" value="5" placeholder="Perc" />
+        <select id="customZone">
+          <option value="Z1">Z1</option>
+          <option value="Z2" selected>Z2</option>
+          <option value="Z3">Z3</option>
+          <option value="Z4">Z4</option>
+          <option value="Z5">Z5</option>
+        </select>
+      </div>
+      <button class="sec" style="margin-top:8px;width:100%" onclick="addCustomBlock()">+ Blokk hozzáadása</button>
+    </div>
+
     <div class="card" id="planBlocks"></div>
   </section>
 
@@ -160,6 +182,7 @@
       <button class="sec" id="btnCopy" onclick="copyLog()">Napló másolása</button>
       <button class="sec" onclick="clearLog()">Napló törlése</button>
     </div>
+    <div class="card small" id="pktMap">0x2ACD bájttérkép: még nem érkezett 19 bájtos csomag.</div>
     <pre id="log"></pre>
   </section>
 
@@ -171,7 +194,7 @@
   </nav>
 
   <script>
-    var PLANS = {
+    var BASE_PLANS = {
       free: [{ name: 'Szabad futás', sec: 0, zone: 'Bármely' }],
       base30: [{ name: 'Bemelegítés', sec: 300, zone: 'Z1-Z2' }, { name: 'Alap futás', sec: 1200, zone: 'Z2' }, { name: 'Levezetés', sec: 300, zone: 'Z1' }],
       tempo25: [{ name: 'Bemelegítés', sec: 300, zone: 'Z2' }, { name: 'Tempó szakasz', sec: 900, zone: 'Z3-Z4' }, { name: 'Levezetés', sec: 300, zone: 'Z1' }]
@@ -182,6 +205,20 @@
     var speedSamples = [], hrSamples = [], seriesSamples = [], maxHr = 0, maxSpeed = 0, db = null, savedSignature = '';
     var zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 };
     var activePlan = null, planSec = 0, lastBlockIdx = -1, cachedRuns = [];
+
+    function loadCustomBlocks() {
+      try {
+        var raw = localStorage.getItem('runlink_custom_plan');
+        var arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) && arr.length ? arr : [{ name: 'Alap blokk', sec: 600, zone: 'Z2' }];
+      } catch (e) { return [{ name: 'Alap blokk', sec: 600, zone: 'Z2' }]; }
+    }
+    function saveCustomBlocks(arr) {
+      try { localStorage.setItem('runlink_custom_plan', JSON.stringify(arr)); } catch (e) {}
+    }
+    function getPlanBlocks(key) {
+      return key === 'custom' ? loadCustomBlocks() : (BASE_PLANS[key] || BASE_PLANS.free);
+    }
 
     function log(msg) {
       var el = document.getElementById('log');
@@ -236,11 +273,32 @@
       log('Nézet: ' + id);
     }
 
+    function addCustomBlock() {
+      var name = (document.getElementById('customName').value || '').trim() || 'Egyedi blokk';
+      var min = Math.max(1, Number(document.getElementById('customMin').value) || 5);
+      var zone = document.getElementById('customZone').value;
+      var arr = loadCustomBlocks();
+      arr.push({ name: name, sec: min * 60, zone: zone });
+      saveCustomBlocks(arr);
+      document.getElementById('planSelect').value = 'custom';
+      document.getElementById('customName').value = '';
+      renderPlanBlocks();
+      log('Egyedi blokk hozzáadva: ' + name + ' (' + min + 'p, ' + zone + ')');
+    }
+    function removeCustomBlock(idx) {
+      var arr = loadCustomBlocks();
+      arr.splice(idx, 1);
+      saveCustomBlocks(arr);
+      renderPlanBlocks();
+    }
+
     function renderPlanBlocks() {
       var key = document.getElementById('planSelect').value;
-      var blocks = PLANS[key] || PLANS.free;
+      var blocks = getPlanBlocks(key);
+      var isCustom = key === 'custom';
       document.getElementById('planBlocks').innerHTML = '<strong>Blokkok</strong>' + blocks.map(function(b, i) {
-        return '<div class="run-item"><div><strong>' + (i + 1) + '. ' + b.name + '</strong><div class="small">Zóna: ' + b.zone + '</div></div><span class="small">' + (b.sec ? Math.round(b.sec / 60) + ' perc' : 'Végtelen') + '</span></div>';
+        var del = isCustom ? '<button class="warn sm" onclick="removeCustomBlock(' + i + ')">X</button>' : '';
+        return '<div class="run-item"><div><strong>' + (i + 1) + '. ' + escHtml(b.name) + '</strong><div class="small">Zóna: ' + escHtml(b.zone) + '</div></div><div class="run-actions"><span class="small">' + (b.sec ? Math.round(b.sec / 60) + ' perc' : 'Végtelen') + '</span>' + del + '</div></div>';
       }).join('');
     }
     renderPlanBlocks();
@@ -253,7 +311,7 @@
       document.getElementById('planBannerTitle').textContent = (idx + 1) + '/' + blocks.length + ' · ' + cur.name + ' (' + cur.zone + ')';
       document.getElementById('planBannerMeta').textContent = cur.sec ? ('Hátra: ' + fmtMmSs(cur.sec - rem)) : 'Terv aktív';
     }
-    function startPlan() { var key = document.getElementById('planSelect').value; activePlan = { key: key, blocks: PLANS[key] }; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); showTab('view-live'); log('Terv elindítva: ' + key); }
+    function startPlan() { var key = document.getElementById('planSelect').value; activePlan = { key: key, blocks: getPlanBlocks(key) }; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); showTab('view-live'); log('Terv elindítva: ' + key); }
     function stopPlan() { activePlan = null; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); }
 
     function renderZoneBars() {
@@ -442,26 +500,71 @@
     function stepSpeed(d) { targetSpeed = Math.max(0, targetSpeed + d); var buf = new Uint8Array(3); buf[0] = 0x02; new DataView(buf.buffer).setUint16(1, targetSpeed, true); writeCp(buf); }
     function stepInc(d) { targetInc += d; var buf = new Uint8Array(3); buf[0] = 0x03; new DataView(buf.buffer).setInt16(1, targetInc, true); writeCp(buf); }
 
+    async function tryAutoReconnect(kind, dev) {
+      if (!document.getElementById('autoReconnChk').checked || !dev || !dev.gatt) return;
+      for (var i = 1; i <= 3; i++) {
+        await new Promise(function(r){ setTimeout(r, 1500 * i); });
+        try {
+          log(kind + ' újracsatlakozás (' + i + '/3)...');
+          var srv = await dev.gatt.connect();
+          if (kind === 'FTMS') {
+            var ftms = await srv.getPrimaryService(0x1826), dataCh = await ftms.getCharacteristic(0x2acd);
+            await dataCh.startNotifications();
+            dataCh.addEventListener('characteristicvaluechanged', handleFtmsData);
+            try { cpChar = await ftms.getCharacteristic(0x2ad9); await cpChar.startNotifications(); document.getElementById('cpVal').textContent = '0x2AD9: kész'; } catch (e) {}
+            setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok');
+            document.getElementById('stVal').textContent = 'Újracsatlakozva';
+          } else {
+            var hrSrv = await srv.getPrimaryService(0x180d), ch = await hrSrv.getCharacteristic(0x2a37);
+            await ch.startNotifications();
+            ch.addEventListener('characteristicvaluechanged', handleHrData);
+            setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok');
+          }
+          hideErr(); log(kind + ' újracsatlakozás sikeres.');
+          return;
+        } catch (e) {}
+      }
+      log(kind + ' automatikus újracsatlakozás sikertelen.');
+    }
+
+    function handleFtmsData(e) {
+      var dv = e.target.value;
+      if (dv.byteLength === 19) {
+        var raw = dv.getUint16(2, true), kmh = raw / 100;
+        var b0 = dv.getUint8(0), b1 = dv.getUint8(1), b18 = dv.getUint8(18);
+        var u16_4 = dv.getUint16(4, true), u16_6 = dv.getUint16(6, true);
+        document.getElementById('speedVal').textContent = kmh.toFixed(1);
+        document.getElementById('paceVal').textContent = formatPace(kmh);
+        document.getElementById('pktInfo').textContent = '0x2ACD bontás: flags=' + b0.toString(16) + ' ' + b1.toString(16) + ' · spd=' + kmh.toFixed(1) + ' · tail=' + b18.toString(16);
+        document.getElementById('pktMap').textContent = '0x2ACD bájttérkép: [0..1]=' + b0.toString(16) + ' ' + b1.toString(16) + ' | [2..3]spd=' + kmh.toFixed(1) + ' | [4..5]=' + u16_4 + ' | [6..7]=' + u16_6 + ' | [18]=' + b18.toString(16);
+        targetSpeed = raw;
+      }
+      if (Date.now() - lastTick > 900) { lastTick = Date.now(); log('0x2ACD len=' + dv.byteLength + ' hex=' + toHex(dv)); }
+    }
+
+    function handleHrData(e) {
+      var v = e.target.value, bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
+      document.getElementById('hrVal').textContent = bpm;
+      var maxH = Number(document.getElementById('maxHrInput').value) || 185, p = bpm / maxH;
+      document.getElementById('zoneVal').textContent = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
+    }
+
     async function connectTreadmill() {
       log('Futópad gomb');
       if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
       try {
         var dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0x1826, 0x180d] });
         tmDevice = dev;
-        dev.addEventListener('gattserverdisconnected', function() { cpChar = null; setBadge('tmBadge', (dev.name || 'FTMS') + ': bontva (újra)', 'warn'); document.getElementById('stVal').textContent = 'Megszakadt'; log('Futópad kapcsolat megszakadt'); });
+        dev.addEventListener('gattserverdisconnected', function() {
+          cpChar = null;
+          setBadge('tmBadge', (dev.name || 'FTMS') + ': bontva (újra)', 'warn');
+          document.getElementById('stVal').textContent = 'Megszakadt';
+          log('Futópad kapcsolat megszakadt');
+          tryAutoReconnect('FTMS', dev);
+        });
         var srv = await dev.gatt.connect(), ftms = await srv.getPrimaryService(0x1826), dataCh = await ftms.getCharacteristic(0x2acd);
         await dataCh.startNotifications();
-        dataCh.addEventListener('characteristicvaluechanged', function(e) {
-          var dv = e.target.value;
-          if (dv.byteLength === 19) {
-            var raw = dv.getUint16(2, true), kmh = raw / 100;
-            document.getElementById('speedVal').textContent = kmh.toFixed(1);
-            document.getElementById('paceVal').textContent = formatPace(kmh);
-            document.getElementById('pktInfo').textContent = '0x2ACD bontás: flags=' + dv.getUint8(0).toString(16) + ' ' + dv.getUint8(1).toString(16) + ' · spd=' + kmh.toFixed(1) + ' · tail=' + dv.getUint8(18).toString(16);
-            targetSpeed = raw;
-          }
-          if (Date.now() - lastTick > 900) { lastTick = Date.now(); log('0x2ACD len=' + dv.byteLength + ' hex=' + toHex(dv)); }
-        });
+        dataCh.addEventListener('characteristicvaluechanged', handleFtmsData);
         try { cpChar = await ftms.getCharacteristic(0x2ad9); await cpChar.startNotifications(); document.getElementById('cpVal').textContent = '0x2AD9: kész'; } catch (e) {}
         hideErr(); setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok'); document.getElementById('stVal').textContent = 'Csatlakozva'; requestWakeLock();
       } catch (e) { showErr('Futópad: ' + (e.message || e)); }
@@ -473,15 +576,14 @@
       try {
         var dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
         hrDevice = dev;
-        dev.addEventListener('gattserverdisconnected', function() { setBadge('hrBadge', (dev.name || 'HR') + ': bontva (újra)', 'warn'); log('Pulzus kapcsolat megszakadt'); });
+        dev.addEventListener('gattserverdisconnected', function() {
+          setBadge('hrBadge', (dev.name || 'HR') + ': bontva (újra)', 'warn');
+          log('Pulzus kapcsolat megszakadt');
+          tryAutoReconnect('HR', dev);
+        });
         var srv = await dev.gatt.connect(), hrSrv = await srv.getPrimaryService(0x180d), ch = await hrSrv.getCharacteristic(0x2a37);
         await ch.startNotifications();
-        ch.addEventListener('characteristicvaluechanged', function(e) {
-          var v = e.target.value, bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
-          document.getElementById('hrVal').textContent = bpm;
-          var maxH = Number(document.getElementById('maxHrInput').value) || 185, p = bpm / maxH;
-          document.getElementById('zoneVal').textContent = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
-        });
+        ch.addEventListener('characteristicvaluechanged', handleHrData);
         hideErr(); setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok'); requestWakeLock();
       } catch (e) { showErr('Pulzus: ' + (e.message || e)); }
     }
@@ -520,7 +622,7 @@
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
       navigator.serviceWorker.getRegistrations().then(function(rs) { for (var i = 0; i < rs.length; i++) rs[i].unregister(); });
     }
-    log('BOOT OK v2.3 | BT=' + Boolean(navigator.bluetooth));
+    log('BOOT OK v2.4 | BT=' + Boolean(navigator.bluetooth));
   </script>
 </body>
 </html>
