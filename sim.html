@@ -3,626 +3,195 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>RunLink Pro</title>
-  <meta name="theme-color" content="#070b12" />
+  <title>RunLink Pro — Szimulátor</title>
   <style>
-    :root { --bg:#070b12; --card:#101826; --txt:#e5edf7; --mut:#8fa3ba; --ok:#10b981; --warn:#f97316; --err:#ef4444; --acc:#06b6d4; }
+    :root { --bg:#070b12; --card:#101826; --txt:#e5edf7; --mut:#8fa3ba; --ok:#10b981; --warn:#f97316; --acc:#06b6d4; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding:14px 14px 80px; }
-    .top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
-    .pills { display:flex; gap:6px; font-size:12px; color:var(--mut); flex-wrap:wrap; align-items:center; }
-    .pill { background:var(--card); padding:5px 9px; border-radius:999px; border:1px solid #1e2d42; }
-    .pill.ok { border-color:rgba(16,185,129,.5); color:#a7f3d0; }
-    .pill.warn { border-color:rgba(249,115,22,.6); color:#fed7aa; }
-    .errbar { display:none; background:#3b0d14; border:1px solid var(--err); color:#ffd6dc; padding:10px 12px; border-radius:10px; font-size:12px; margin-bottom:10px; white-space:pre-wrap; }
-    .hero { background:var(--card); border:1px solid #1c2a3e; border-radius:16px; padding:16px; display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:10px; gap:12px; }
-    .spd { font-size:52px; font-weight:800; line-height:1; }
-    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
-    .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:8px; }
-    .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px; }
-    .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px; }
-    .card { background:var(--card); border:1px solid #1c2a3e; border-radius:12px; padding:12px; margin-bottom:8px; }
-    button { border:0; border-radius:12px; padding:12px 10px; font-weight:700; color:#051018; background:var(--acc); cursor:pointer; }
-    button.sm { padding:7px 10px; font-size:12px; border-radius:9px; }
-    button:disabled { opacity:.55; cursor:not-allowed; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+    .card { background:var(--card); border:1px solid #1c2a3e; border-radius:12px; padding:12px; margin-bottom:10px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+    button { border:0; border-radius:10px; padding:10px; font-weight:700; cursor:pointer; background:var(--acc); color:#051018; }
     button.ok { background:var(--ok); }
     button.warn { background:var(--warn); color:#fff; }
     button.sec { background:#182436; color:var(--txt); border:1px solid #2b3f5c; }
-    select, input { width:100%; padding:10px; border-radius:10px; background:#09101a; color:#fff; border:1px solid #2b3f5c; font-size:14px; }
-    .view { display:none; }
-    .view.active { display:block; }
-    .run-item { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1px solid #1c2a3e; }
-    .run-item:last-child { border-bottom:0; }
-    .run-actions { display:flex; gap:6px; flex-wrap:wrap; }
-    .small { font-size:12px; color:var(--mut); }
-    .zbars { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
-    .zbar { background:#09101a; border:1px solid #1e2d42; border-radius:8px; padding:6px; text-align:center; font-size:12px; }
-    canvas { width:100%; height:170px; background:#05080e; border:1px solid #1c2a3e; border-radius:10px; display:block; margin-top:8px; }
-    pre { background:#05080e; border:1px solid #1c2a3e; border-radius:12px; padding:12px; min-height:220px; max-height:52vh; overflow:auto; font-size:12px; color:#b8f3ff; white-space:pre-wrap; }
-    .nav { position:fixed; left:0; right:0; bottom:0; background:#0b111c; border-top:1px solid #1d2c42; display:grid; grid-template-columns:repeat(4,1fr); }
-    .nav button { background:transparent; color:var(--mut); border-radius:0; padding:14px 6px; }
-    .nav button.active { color:#fff; border-top:2px solid var(--ok); }
-    @media (max-width:700px) { .grid4,.cards { grid-template-columns:1fr 1fr; } .grid3 { grid-template-columns:1fr; } }
+    label { display:block; font-size:12px; color:var(--mut); margin-bottom:4px; }
+    input, select { width:100%; padding:9px; border-radius:9px; background:#09101a; color:#fff; border:1px solid #2b3f5c; }
+    .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px; }
+    .kpi { background:#09101a; border:1px solid #1e2d42; border-radius:10px; padding:10px; }
+    .kpi strong { font-size:20px; display:block; }
+    pre { background:#05080e; border:1px solid #1c2a3e; border-radius:10px; padding:10px; max-height:220px; overflow:auto; font-size:12px; color:#b8f3ff; }
+    @media (max-width:700px) { .grid4,.kpis { grid-template-columns:1fr 1fr; } }
   </style>
 </head>
 <body>
   <div class="top">
-    <strong>RunLink Pro <span class="small">v2.4</span></strong>
-    <div class="pills">
-      <span class="pill" id="tmBadge">FS-DD8C74: --</span>
-      <span class="pill" id="hrBadge">Forerunner: --</span>
-      <span class="pill" id="wlBadge">Kijelző: auto</span>
-    </div>
+    <strong>RunLink Pro Szimulátor <span style="color:var(--mut);font-size:12px">FS-DD8C74 + Forerunner</span></strong>
+    <a href="./?v=2.4" style="color:#67e8f9;font-size:13px">Vissza az appba →</a>
   </div>
-  <div id="errbar" class="errbar"></div>
 
-  <section id="view-live" class="view active">
-    <div class="hero">
-      <div>
-        <div class="spd" id="speedVal">0.0</div>
-        <div class="small">km/h · Tempó: <strong id="paceVal">--:-- /km</strong></div>
-      </div>
-      <div style="text-align:right">
-        <div style="font-size:24px;font-weight:700;color:#fbbf24" id="incVal">0.0 %</div>
-        <div class="small" id="distVal">Táv: 0.00 km</div>
-        <div class="small" id="avgPaceVal">Átlag: --:-- /km</div>
-      </div>
-    </div>
-    <div class="grid2">
-      <button class="ok" id="btnTm" onclick="connectTreadmill()">Futópad</button>
-      <button id="btnHr" style="background:#0f766e;color:#fff" onclick="connectHr()">Pulzus</button>
-    </div>
-    <div class="grid3">
-      <button class="ok" id="btnSave" onclick="saveRun()">Edzés mentése</button>
-      <button class="sec" onclick="resetRun()">Nullázás</button>
-      <button class="warn" onclick="stopBelt()">Megállítás</button>
-    </div>
+  <div class="card">
     <div class="grid4">
-      <button class="sec" onclick="stepSpeed(-50)">-0.5 km/h</button>
-      <button class="sec" onclick="stepSpeed(50)">+0.5 km/h</button>
-      <button class="sec" onclick="stepInc(-10)">-1% dőlés</button>
-      <button class="sec" onclick="stepInc(10)">+1% dőlés</button>
-    </div>
-    <div class="cards">
-      <div class="card"><div class="small">PULZUS</div><div style="font-size:22px;font-weight:700" id="hrVal">--</div></div>
-      <div class="card"><div class="small">IDŐ</div><div style="font-size:22px;font-weight:700" id="timeVal">00:00</div></div>
-      <div class="card"><div class="small">ZÓNA</div><div style="font-size:22px;font-weight:700" id="zoneVal">--</div></div>
-      <div class="card"><div class="small">STÁTUSZ</div><div style="font-weight:700" id="stVal">Készenlét</div><div class="small" id="cpVal">0x2AD9: vár</div></div>
-    </div>
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <strong id="planBannerTitle">Szabad futás</strong>
-        <span class="small" id="planBannerMeta">Terv: nincs aktív</span>
-      </div>
-      <div class="zbars" id="liveZones">
-        <div class="zbar">Z1: 0:00</div>
-        <div class="zbar">Z2: 0:00</div>
-        <div class="zbar">Z3: 0:00</div>
-        <div class="zbar">Z4: 0:00</div>
-        <div class="zbar">Z5: 0:00</div>
-      </div>
-      <div class="small" id="pktInfo" style="margin-top:8px">0x2ACD bontás: várakozás</div>
-    </div>
-  </section>
-
-  <section id="view-plan" class="view">
-    <div class="card">
-      <strong>Beállítások és edzésterv</strong>
-      <div class="grid2" style="margin-top:8px">
-        <div>
-          <label class="small">Max pulzus (BPM)</label>
-          <input id="maxHrInput" type="number" value="185" />
-        </div>
-        <div>
-          <label class="small">Előre beállított terv</label>
-          <select id="planSelect" onchange="renderPlanBlocks()">
-            <option value="free">Szabad futás</option>
-            <option value="base30">30p alap állóképesség (Z2)</option>
-            <option value="tempo25">25p bemelegítés + tempó</option>
-            <option value="custom">Egyedi intervallum</option>
-          </select>
-        </div>
-      </div>
-      <div class="grid2" style="margin-top:8px">
-        <button class="ok" onclick="startPlan()">Terv indítása</button>
-        <button class="sec" onclick="stopPlan()">Terv leállítása</button>
-      </div>
-      <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:10px">
-        <input type="checkbox" id="soundChk" checked style="width:auto" />
-        Hangjelzés blokkváltáskor
-      </label>
-      <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:6px">
-        <input type="checkbox" id="samplesChk" checked style="width:auto" />
-        Másodperces minták mentése (grafikonhoz)
-      </label>
-      <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:6px">
-        <input type="checkbox" id="autoReconnChk" checked style="width:auto" />
-        Automatikus BLE-újracsatlakozás (GATT)
-      </label>
-    </div>
-
-    <div class="card">
-      <strong>Egyedi blokk hozzáadása</strong>
-      <div class="grid3" style="margin-top:8px">
-        <input id="customName" placeholder="Blokk neve (pl. Tempó)" />
-        <input id="customMin" type="number" min="1" value="5" placeholder="Perc" />
-        <select id="customZone">
-          <option value="Z1">Z1</option>
-          <option value="Z2" selected>Z2</option>
-          <option value="Z3">Z3</option>
-          <option value="Z4">Z4</option>
-          <option value="Z5">Z5</option>
+      <div>
+        <label>Forgatókönyv</label>
+        <select id="scenario">
+          <option value="warmup_tempo">Bemelegítés → Tempó → Levezetés</option>
+          <option value="intervals">Intervall (Z2 / Z4 / Z5)</option>
+          <option value="drop_test">Kapcsolatbontás-teszt</option>
         </select>
       </div>
-      <button class="sec" style="margin-top:8px;width:100%" onclick="addCustomBlock()">+ Blokk hozzáadása</button>
-    </div>
-
-    <div class="card" id="planBlocks"></div>
-  </section>
-
-  <section id="view-log" class="view">
-    <div class="grid3">
-      <button class="sec" onclick="exportCsv()">Export CSV</button>
-      <button class="sec" onclick="exportJson()">Export JSON</button>
-      <button class="sec" onclick="document.getElementById('importFile').click()">Import JSON</button>
-    </div>
-    <input id="importFile" type="file" accept="application/json,.json" style="display:none" onchange="importJson(event)" />
-    <div class="card" id="chartCard">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <strong id="chartTitle">Edzésvonal (válassz egy futást)</strong>
-        <span class="small">Zöld: sebesség · Piros: pulzus</span>
+      <div>
+        <label>Sebesség (km/h)</label>
+        <input id="simSpeed" type="number" step="0.5" value="8.5" />
       </div>
-      <canvas id="runChart" width="640" height="170"></canvas>
+      <div>
+        <label>Pulzus (BPM)</label>
+        <input id="simHr" type="number" value="142" />
+      </div>
+      <div>
+        <label>Gyorsítás</label>
+        <select id="simMult">
+          <option value="1">1x (valós)</option>
+          <option value="5" selected>5x (gyors)</option>
+          <option value="15">15x (teszt)</option>
+        </select>
+      </div>
     </div>
-    <div class="card" id="runList">Még nincs mentett edzés.</div>
-  </section>
 
-  <section id="view-diag" class="view">
+    <div class="grid4" style="margin-top:10px">
+      <button class="ok" onclick="startSim()">Szimuláció indítása</button>
+      <button class="warn" onclick="stopSim()">Leállítás</button>
+      <button class="sec" onclick="injectDisconnect()">GATT-bontás szimulálása</button>
+      <button class="sec" onclick="saveSimRunToDb()">Mentés IndexedDB-be</button>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><span style="font-size:12px;color:var(--mut)">IDŐ (szimulált)</span><strong id="kTime">00:00</strong></div>
+      <div class="kpi"><span style="font-size:12px;color:var(--mut)">TÁV</span><strong id="kDist">0.00 km</strong></div>
+      <div class="kpi"><span style="font-size:12px;color:var(--mut)">ZÓNÁK (Z1..Z5)</span><strong id="kZones" style="font-size:13px">0/0/0/0/0</strong></div>
+      <div class="kpi"><span style="font-size:12px;color:var(--mut)">MINTÁK</span><strong id="kSamples">0</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="grid2">
-      <button class="sec" id="btnCopy" onclick="copyLog()">Napló másolása</button>
-      <button class="sec" onclick="clearLog()">Napló törlése</button>
+      <strong>Szimulált 0x2ACD (19 byte) &amp; napló</strong>
+      <div style="text-align:right"><button class="sec" style="padding:5px 10px;font-size:12px" onclick="seedCustomPlan()">Minta egyedi terv mentése</button></div>
     </div>
-    <div class="card small" id="pktMap">0x2ACD bájttérkép: még nem érkezett 19 bájtos csomag.</div>
-    <pre id="log"></pre>
-  </section>
-
-  <nav class="nav">
-    <button class="active" id="tab-view-live" onclick="showTab('view-live')">Élő</button>
-    <button id="tab-view-plan" onclick="showTab('view-plan')">Terv</button>
-    <button id="tab-view-log" onclick="showTab('view-log')">Napló</button>
-    <button id="tab-view-diag" onclick="showTab('view-diag')">Szerviz</button>
-  </nav>
+    <pre id="simLog"></pre>
+  </div>
 
   <script>
-    var BASE_PLANS = {
-      free: [{ name: 'Szabad futás', sec: 0, zone: 'Bármely' }],
-      base30: [{ name: 'Bemelegítés', sec: 300, zone: 'Z1-Z2' }, { name: 'Alap futás', sec: 1200, zone: 'Z2' }, { name: 'Levezetés', sec: 300, zone: 'Z1' }],
-      tempo25: [{ name: 'Bemelegítés', sec: 300, zone: 'Z2' }, { name: 'Tempó szakasz', sec: 900, zone: 'Z3-Z4' }, { name: 'Levezetés', sec: 300, zone: 'Z1' }]
-    };
+    var timer = null, sec = 0, distKm = 0, samples = [], zones = { Z1:0, Z2:0, Z3:0, Z4:0, Z5:0 }, db = null;
 
-    var cpChar = null, tmDevice = null, hrDevice = null, wakeLock = null;
-    var targetSpeed = 0, targetInc = 0, distKm = 0, elapsedSec = 0, startedAt = 0, lastTick = 0;
-    var speedSamples = [], hrSamples = [], seriesSamples = [], maxHr = 0, maxSpeed = 0, db = null, savedSignature = '';
-    var zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 };
-    var activePlan = null, planSec = 0, lastBlockIdx = -1, cachedRuns = [];
-
-    function loadCustomBlocks() {
-      try {
-        var raw = localStorage.getItem('runlink_custom_plan');
-        var arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) && arr.length ? arr : [{ name: 'Alap blokk', sec: 600, zone: 'Z2' }];
-      } catch (e) { return [{ name: 'Alap blokk', sec: 600, zone: 'Z2' }]; }
-    }
-    function saveCustomBlocks(arr) {
-      try { localStorage.setItem('runlink_custom_plan', JSON.stringify(arr)); } catch (e) {}
-    }
-    function getPlanBlocks(key) {
-      return key === 'custom' ? loadCustomBlocks() : (BASE_PLANS[key] || BASE_PLANS.free);
-    }
-
-    function log(msg) {
-      var el = document.getElementById('log');
-      var t = new Date().toLocaleTimeString('hu-HU');
-      el.textContent = (el.textContent ? el.textContent + '\n' : '') + '[' + t + '] ' + msg;
+    function slog(msg) {
+      var el = document.getElementById('simLog');
+      el.textContent = (el.textContent ? el.textContent + '\n' : '') + '[' + new Date().toLocaleTimeString('hu-HU') + '] ' + msg;
       el.scrollTop = el.scrollHeight;
-    }
-    function hideErr() { var b = document.getElementById('errbar'); b.style.display = 'none'; b.textContent = ''; }
-    function showErr(msg) { var b = document.getElementById('errbar'); b.style.display = 'block'; b.textContent = msg; log('HIBA: ' + msg); }
-    window.onerror = function(m, s, l) { showErr(m + ' @ ' + l); };
-
-    function fmtMmSs(sec) { var s = Math.max(0, Math.floor(sec || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-    function formatPace(kmh) {
-      if (!kmh || kmh < 0.2) return '--:-- /km';
-      var secPerKm = Math.round(3600 / kmh);
-      return Math.floor(secPerKm / 60) + ':' + String(secPerKm % 60).padStart(2, '0') + ' /km';
-    }
-    function setBadge(id, text, state) { var el = document.getElementById(id); el.textContent = text; el.className = 'pill' + (state ? ' ' + state : ''); }
-    function escHtml(s) { return String(s || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-
-    function beep() {
-      if (!document.getElementById('soundChk').checked) return;
-      try {
-        var Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        var ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.type = 'sine'; osc.frequency.value = 880; gain.gain.value = 0.08;
-        osc.connect(gain); gain.connect(ctx.destination); osc.start();
-        setTimeout(function() { osc.stop(); ctx.close(); }, 180);
-      } catch (e) {}
-    }
-
-    async function requestWakeLock() {
-      try {
-        if (!('wakeLock' in navigator) || wakeLock) return;
-        wakeLock = await navigator.wakeLock.request('screen');
-        setBadge('wlBadge', 'Kijelző: ébren', 'ok');
-        wakeLock.addEventListener('release', function() { wakeLock = null; setBadge('wlBadge', 'Kijelző: auto', ''); });
-      } catch (e) {}
-    }
-    document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'visible' && (tmDevice || hrDevice || elapsedSec > 0)) requestWakeLock();
-    });
-
-    function showTab(id) {
-      var ids = ['view-live', 'view-plan', 'view-log', 'view-diag'];
-      for (var i = 0; i < ids.length; i++) {
-        document.getElementById(ids[i]).className = 'view' + (ids[i] === id ? ' active' : '');
-        document.getElementById('tab-' + ids[i]).className = (ids[i] === id ? 'active' : '');
-      }
-      if (id === 'view-log') renderRuns();
-      log('Nézet: ' + id);
-    }
-
-    function addCustomBlock() {
-      var name = (document.getElementById('customName').value || '').trim() || 'Egyedi blokk';
-      var min = Math.max(1, Number(document.getElementById('customMin').value) || 5);
-      var zone = document.getElementById('customZone').value;
-      var arr = loadCustomBlocks();
-      arr.push({ name: name, sec: min * 60, zone: zone });
-      saveCustomBlocks(arr);
-      document.getElementById('planSelect').value = 'custom';
-      document.getElementById('customName').value = '';
-      renderPlanBlocks();
-      log('Egyedi blokk hozzáadva: ' + name + ' (' + min + 'p, ' + zone + ')');
-    }
-    function removeCustomBlock(idx) {
-      var arr = loadCustomBlocks();
-      arr.splice(idx, 1);
-      saveCustomBlocks(arr);
-      renderPlanBlocks();
-    }
-
-    function renderPlanBlocks() {
-      var key = document.getElementById('planSelect').value;
-      var blocks = getPlanBlocks(key);
-      var isCustom = key === 'custom';
-      document.getElementById('planBlocks').innerHTML = '<strong>Blokkok</strong>' + blocks.map(function(b, i) {
-        var del = isCustom ? '<button class="warn sm" onclick="removeCustomBlock(' + i + ')">X</button>' : '';
-        return '<div class="run-item"><div><strong>' + (i + 1) + '. ' + escHtml(b.name) + '</strong><div class="small">Zóna: ' + escHtml(b.zone) + '</div></div><div class="run-actions"><span class="small">' + (b.sec ? Math.round(b.sec / 60) + ' perc' : 'Végtelen') + '</span>' + del + '</div></div>';
-      }).join('');
-    }
-    renderPlanBlocks();
-
-    function updatePlanBanner() {
-      if (!activePlan) { document.getElementById('planBannerTitle').textContent = 'Szabad futás'; document.getElementById('planBannerMeta').textContent = 'Terv: nincs aktív'; return; }
-      var blocks = activePlan.blocks, rem = planSec, idx = blocks.length - 1, cur = blocks[idx];
-      for (var i = 0; i < blocks.length; i++) { if (!blocks[i].sec || rem < blocks[i].sec) { cur = blocks[i]; idx = i; break; } rem -= blocks[i].sec; }
-      if (idx !== lastBlockIdx) { if (lastBlockIdx !== -1) { beep(); log('Terv blokk váltás: ' + cur.name); } lastBlockIdx = idx; }
-      document.getElementById('planBannerTitle').textContent = (idx + 1) + '/' + blocks.length + ' · ' + cur.name + ' (' + cur.zone + ')';
-      document.getElementById('planBannerMeta').textContent = cur.sec ? ('Hátra: ' + fmtMmSs(cur.sec - rem)) : 'Terv aktív';
-    }
-    function startPlan() { var key = document.getElementById('planSelect').value; activePlan = { key: key, blocks: getPlanBlocks(key) }; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); showTab('view-live'); log('Terv elindítva: ' + key); }
-    function stopPlan() { activePlan = null; planSec = 0; lastBlockIdx = -1; updatePlanBanner(); }
-
-    function renderZoneBars() {
-      var zs = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
-      document.getElementById('liveZones').innerHTML = zs.map(function(z) { return '<div class="zbar">' + z + ': ' + fmtMmSs(zoneSec[z]) + '</div>'; }).join('');
     }
 
     function openDb(cb) {
       if (db) return cb(db);
-      if (!window.indexedDB) return cb(null);
       var req = indexedDB.open('RunLinkDB', 1);
       req.onupgradeneeded = function(e) {
         var d = e.target.result;
         if (!d.objectStoreNames.contains('runs')) d.createObjectStore('runs', { keyPath: 'id', autoIncrement: true });
       };
       req.onsuccess = function() { db = req.result; cb(db); };
-      req.onerror = function() { cb(null); };
     }
 
-    function currentSignature() { return Math.round(elapsedSec / 5) + ':' + distKm.toFixed(2); }
-    function syncSaveButton() {
-      var btn = document.getElementById('btnSave');
-      var already = savedSignature && savedSignature === currentSignature();
-      btn.disabled = Boolean(already);
-      btn.textContent = already ? 'Mentve ✓' : 'Edzés mentése';
+    function build19BytePacket(kmh, incPct, tick) {
+      var buf = new Uint8Array(19);
+      var dv = new DataView(buf.buffer);
+      buf[0] = 0x04; buf[1] = 0x00;
+      dv.setUint16(2, Math.round(kmh * 100), true);
+      dv.setInt16(4, Math.round(incPct * 10), true);
+      dv.setUint16(6, tick % 65535, true);
+      buf[18] = 0x8c;
+      return Array.from(buf).map(function(b){ return b.toString(16).padStart(2,'0'); }).join(' ');
     }
 
-    function saveRun() {
-      if (elapsedSec < 3 && distKm < 0.01) return log('Túl rövid futás a mentéshez.');
-      var sig = currentSignature();
-      if (savedSignature === sig) return log('Ez a futásállapot már el van mentve.');
+    function zoneOf(hr) {
+      var p = hr / 185;
+      return p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
+    }
+
+    function applyScenario(s) {
+      var spdEl = document.getElementById('simSpeed');
+      var hrEl = document.getElementById('simHr');
+      if (s === 'warmup_tempo') {
+        if (sec < 30) { spdEl.value = 7.5; hrEl.value = 118; }
+        else if (sec < 120) { spdEl.value = 10.5; hrEl.value = 152; }
+        else { spdEl.value = 7.0; hrEl.value = 112; }
+      } else if (s === 'intervals') {
+        var phase = sec % 40;
+        if (phase < 20) { spdEl.value = 8.0; hrEl.value = 128; }
+        else if (phase < 32) { spdEl.value = 12.0; hrEl.value = 164; }
+        else { spdEl.value = 13.5; hrEl.value = 174; }
+      } else if (s === 'drop_test') {
+        spdEl.value = 9.0; hrEl.value = 140;
+        if (sec === 15) injectDisconnect();
+      }
+    }
+
+    function tickSim() {
+      var mult = Number(document.getElementById('simMult').value) || 1;
+      var sc = document.getElementById('scenario').value;
+      for (var i = 0; i < mult; i++) {
+        sec++;
+        applyScenario(sc);
+        var kmh = Number(document.getElementById('simSpeed').value) || 0;
+        var hr = Number(document.getElementById('simHr').value) || 0;
+        distKm += kmh / 3600;
+        var z = zoneOf(hr);
+        zones[z]++;
+        samples.push({ t: sec, s: Number(kmh.toFixed(2)), h: hr });
+      }
+      var hex = build19BytePacket(Number(document.getElementById('simSpeed').value) || 0, 1.0, sec);
+      document.getElementById('kTime').textContent = Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0');
+      document.getElementById('kDist').textContent = distKm.toFixed(2) + ' km';
+      document.getElementById('kZones').textContent = [zones.Z1,zones.Z2,zones.Z3,zones.Z4,zones.Z5].join('/');
+      document.getElementById('kSamples').textContent = samples.length;
+      if (sec % 5 === 0 || mult === 1) slog('t=' + sec + 's | 0x2ACD=' + hex + ' | HR=' + document.getElementById('simHr').value);
+    }
+
+    function startSim() {
+      if (timer) return;
+      slog('Szimuláció elindítva (' + document.getElementById('scenario').value + ')');
+      timer = setInterval(tickSim, 1000);
+    }
+    function stopSim() { clearInterval(timer); timer = null; slog('Szimuláció leállítva.'); }
+    function injectDisconnect() { slog('SIM GATT DISCONNECT: FS-DD8C74 / Forerunner megszakadt → várható 1/3..3/3 újracsatlakozás.'); }
+
+    function seedCustomPlan() {
+      var plan = [
+        { name: 'Bemelegítés', sec: 300, zone: 'Z2' },
+        { name: 'Tempó', sec: 600, zone: 'Z4' },
+        { name: 'Levezetés', sec: 180, zone: 'Z1' }
+      ];
+      localStorage.setItem('runlink_custom_plan', JSON.stringify(plan));
+      slog('Minta egyedi terv mentve localStorage-ba (runlink_custom_plan).');
+    }
+
+    function saveSimRunToDb() {
+      if (samples.length < 2) return slog('Előbb futtasd a szimulátort pár másodpercig.');
       openDb(function(d) {
-        if (!d) return log('IndexedDB nem elérhető.');
-        var avgS = speedSamples.length ? speedSamples.reduce(function(a,b){return a+b;},0)/speedSamples.length : 0;
-        var avgH = hrSamples.length ? Math.round(hrSamples.reduce(function(a,b){return a+b;},0)/hrSamples.length) : 0;
+        var maxS = Math.max.apply(null, samples.map(function(x){return x.s;}));
+        var avgS = samples.reduce(function(a,b){return a+b.s;},0) / samples.length;
+        var maxH = Math.max.apply(null, samples.map(function(x){return x.h;}));
+        var avgH = Math.round(samples.reduce(function(a,b){return a+b.h;},0) / samples.length);
         var tx = d.transaction('runs', 'readwrite');
         tx.objectStore('runs').add({
-          startedAt: startedAt || Date.now(), elapsedSec: elapsedSec, distKm: distKm,
-          avgSpeed: avgS, maxSpeed: maxSpeed, avgHr: avgH, maxHr: maxHr, note: '',
-          zones: { Z1: zoneSec.Z1, Z2: zoneSec.Z2, Z3: zoneSec.Z3, Z4: zoneSec.Z4, Z5: zoneSec.Z5 },
-          samples: seriesSamples.slice(-600)
+          startedAt: Date.now(), elapsedSec: sec, distKm: distKm,
+          avgSpeed: avgS, maxSpeed: maxS, avgHr: avgH, maxHr: maxH,
+          note: 'Szimulált tesztfutás (' + document.getElementById('scenario').value + ')',
+          zones: Object.assign({}, zones),
+          samples: samples.slice(-600)
         });
-        tx.oncomplete = function() {
-          savedSignature = sig; hideErr(); syncSaveButton();
-          log('Edzés mentve: ' + distKm.toFixed(2) + ' km');
-          document.getElementById('stVal').textContent = 'Mentve';
-        };
+        tx.oncomplete = function() { slog('Mentve IndexedDB-be! Nyisd meg a Napló fület a grafikonhoz.'); };
       });
     }
-
-    function loadRuns(cb) {
-      openDb(function(d) {
-        if (!d) return cb([]);
-        var req = d.transaction('runs', 'readonly').objectStore('runs').getAll();
-        req.onsuccess = function() { cb((req.result || []).reverse()); };
-      });
-    }
-
-    function drawChart(run) {
-      var c = document.getElementById('runChart'), ctx = c.getContext('2d');
-      var w = c.width, h = c.height;
-      ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = '#1d2c42'; ctx.lineWidth = 1;
-      for (var g = 1; g < 4; g++) { var y = (h / 4) * g; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-      var s = (run && Array.isArray(run.samples)) ? run.samples : [];
-      document.getElementById('chartTitle').textContent = run ? ('Edzésvonal: ' + new Date(run.startedAt).toLocaleString('hu-HU')) : 'Edzésvonal (nincs minta)';
-      if (s.length < 2) {
-        ctx.fillStyle = '#8fa3ba'; ctx.font = '13px system-ui';
-        ctx.fillText('Ehhez a futáshoz nincs másodperces minta.', 16, h / 2);
-        return;
-      }
-      var maxSpd = Math.max(10, run.maxSpeed || 0), maxBpm = Math.max(150, run.maxHr || 0);
-      function plot(key, color, maxV) {
-        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
-        for (var i = 0; i < s.length; i++) {
-          var x = (i / (s.length - 1)) * (w - 20) + 10;
-          var val = Number(s[i][key]) || 0;
-          var py = h - 14 - (Math.min(val, maxV) / maxV) * (h - 28);
-          if (i === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
-        }
-        ctx.stroke();
-      }
-      plot('s', '#10b981', maxSpd);
-      plot('h', '#f87171', maxBpm);
-    }
-
-    function editNote(id) {
-      var cur = cachedRuns.find(function(x){ return x.id === id; });
-      var note = prompt('Megjegyzés a futáshoz (pl. cipő, érzet):', (cur && cur.note) || '');
-      if (note === null) return;
-      openDb(function(d) {
-        var store = d.transaction('runs', 'readwrite').objectStore('runs');
-        var req = store.get(id);
-        req.onsuccess = function() {
-          var rec = req.result; if (!rec) return;
-          rec.note = note.trim();
-          store.put(rec).onsuccess = function() { renderRuns(); };
-        };
-      });
-    }
-
-    function deleteRun(id) {
-      if (!confirm('Törlöd ezt a mentett futást?')) return;
-      openDb(function(d) {
-        var tx = d.transaction('runs', 'readwrite');
-        tx.objectStore('runs').delete(id);
-        tx.oncomplete = function() { renderRuns(); log('Futás törölve: #' + id); };
-      });
-    }
-
-    function renderRuns() {
-      loadRuns(function(runs) {
-        cachedRuns = runs;
-        var el = document.getElementById('runList');
-        if (!runs.length) { el.textContent = 'Még nincs mentett edzés.'; drawChart(null); return; }
-        drawChart(runs[0]);
-        el.innerHTML = runs.map(function(r) {
-          var z = r.zones || {};
-          var zTxt = 'Z1:' + fmtMmSs(z.Z1) + ' Z2:' + fmtMmSs(z.Z2) + ' Z3:' + fmtMmSs(z.Z3) + ' Z4:' + fmtMmSs(z.Z4) + ' Z5:' + fmtMmSs(z.Z5);
-          return '<div class="run-item"><div><strong>' + new Date(r.startedAt).toLocaleString('hu-HU') + '</strong>' +
-            '<div class="small">' + Number(r.distKm).toFixed(2) + ' km · ' + r.elapsedSec + ' mp · Átlag: ' + formatPace(Number(r.avgSpeed) || 0) + ' · HR: ' + (r.avgHr || '--') + '</div>' +
-            '<div class="small">' + zTxt + '</div>' +
-            (r.note ? '<div class="small" style="color:#a7f3d0">Megjegyzés: ' + escHtml(r.note) + '</div>' : '') +
-            '</div><div class="run-actions">' +
-            '<button class="sec sm" onclick="selectChart(' + r.id + ')">Grafikon</button>' +
-            '<button class="sec sm" onclick="editNote(' + r.id + ')">Jegyzet</button>' +
-            '<button class="warn sm" onclick="deleteRun(' + r.id + ')">Törlés</button>' +
-            '</div></div>';
-        }).join('');
-      });
-    }
-    function selectChart(id) { var r = cachedRuns.find(function(x){ return x.id === id; }); if (r) drawChart(r); }
-
-    function download(name, text, type) {
-      var blob = new Blob([text], { type: type });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-    }
-    function exportJson() { loadRuns(function(r) { download('runlink-runs.json', JSON.stringify(r, null, 2), 'application/json'); }); }
-    function exportCsv() {
-      loadRuns(function(r) {
-        var lines = ['started_at,elapsed_sec,dist_km,avg_speed,max_speed,avg_hr,max_hr,z1_sec,z2_sec,z3_sec,z4_sec,z5_sec,note'];
-        for (var i = 0; i < r.length; i++) {
-          var z = r[i].zones || {};
-          lines.push([new Date(r[i].startedAt).toISOString(), r[i].elapsedSec, r[i].distKm, r[i].avgSpeed, r[i].maxSpeed, r[i].avgHr, r[i].maxHr, z.Z1||0, z.Z2||0, z.Z3||0, z.Z4||0, z.Z5||0, '"' + String(r[i].note || '').replace(/"/g, '""') + '"'].join(','));
-        }
-        download('runlink-runs.csv', lines.join('\n'), 'text/csv');
-      });
-    }
-    function importJson(ev) {
-      var file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function() {
-        try {
-          var arr = JSON.parse(reader.result);
-          if (!Array.isArray(arr)) return showErr('Import: érvénytelen JSON lista.');
-          openDb(function(d) {
-            var tx = d.transaction('runs', 'readwrite'), store = tx.objectStore('runs'), count = 0;
-            for (var i = 0; i < arr.length; i++) {
-              var item = Object.assign({}, arr[i]); delete item.id;
-              store.add(item); count++;
-            }
-            tx.oncomplete = function() { hideErr(); log('Importálva: ' + count + ' futás'); renderRuns(); };
-          });
-        } catch (e) { showErr('Import hiba: ' + e.message); }
-      };
-      reader.readAsText(file);
-      ev.target.value = '';
-    }
-
-    function resetRun() {
-      distKm = 0; elapsedSec = 0; startedAt = 0; speedSamples = []; hrSamples = []; seriesSamples = []; maxHr = 0; maxSpeed = 0; savedSignature = '';
-      zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }; planSec = 0; lastBlockIdx = -1;
-      document.getElementById('timeVal').textContent = '00:00'; document.getElementById('distVal').textContent = 'Táv: 0.00 km';
-      document.getElementById('avgPaceVal').textContent = 'Átlag: --:-- /km'; document.getElementById('stVal').textContent = 'Készenlét';
-      renderZoneBars(); updatePlanBanner(); syncSaveButton(); log('Futás számlálók nullázva');
-    }
-
-    function toHex(dv) { var arr = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), out = []; for (var i = 0; i < arr.length; i++) out.push(arr[i].toString(16).padStart(2, '0')); return out.join(' '); }
-    async function writeCp(bytes) {
-      if (!cpChar) return log('0x2AD9 nincs csatlakoztatva.');
-      await (cpChar.writeValueWithoutResponse ? cpChar.writeValueWithoutResponse(bytes) : cpChar.writeValue(bytes));
-      log('TX 0x2AD9: ' + Array.from(bytes).map(function(x){return x.toString(16).padStart(2,'0');}).join(' '));
-    }
-    function stopBelt() { writeCp(new Uint8Array([0x08, 0x01])); }
-    function stepSpeed(d) { targetSpeed = Math.max(0, targetSpeed + d); var buf = new Uint8Array(3); buf[0] = 0x02; new DataView(buf.buffer).setUint16(1, targetSpeed, true); writeCp(buf); }
-    function stepInc(d) { targetInc += d; var buf = new Uint8Array(3); buf[0] = 0x03; new DataView(buf.buffer).setInt16(1, targetInc, true); writeCp(buf); }
-
-    async function tryAutoReconnect(kind, dev) {
-      if (!document.getElementById('autoReconnChk').checked || !dev || !dev.gatt) return;
-      for (var i = 1; i <= 3; i++) {
-        await new Promise(function(r){ setTimeout(r, 1500 * i); });
-        try {
-          log(kind + ' újracsatlakozás (' + i + '/3)...');
-          var srv = await dev.gatt.connect();
-          if (kind === 'FTMS') {
-            var ftms = await srv.getPrimaryService(0x1826), dataCh = await ftms.getCharacteristic(0x2acd);
-            await dataCh.startNotifications();
-            dataCh.addEventListener('characteristicvaluechanged', handleFtmsData);
-            try { cpChar = await ftms.getCharacteristic(0x2ad9); await cpChar.startNotifications(); document.getElementById('cpVal').textContent = '0x2AD9: kész'; } catch (e) {}
-            setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok');
-            document.getElementById('stVal').textContent = 'Újracsatlakozva';
-          } else {
-            var hrSrv = await srv.getPrimaryService(0x180d), ch = await hrSrv.getCharacteristic(0x2a37);
-            await ch.startNotifications();
-            ch.addEventListener('characteristicvaluechanged', handleHrData);
-            setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok');
-          }
-          hideErr(); log(kind + ' újracsatlakozás sikeres.');
-          return;
-        } catch (e) {}
-      }
-      log(kind + ' automatikus újracsatlakozás sikertelen.');
-    }
-
-    function handleFtmsData(e) {
-      var dv = e.target.value;
-      if (dv.byteLength === 19) {
-        var raw = dv.getUint16(2, true), kmh = raw / 100;
-        var b0 = dv.getUint8(0), b1 = dv.getUint8(1), b18 = dv.getUint8(18);
-        var u16_4 = dv.getUint16(4, true), u16_6 = dv.getUint16(6, true);
-        document.getElementById('speedVal').textContent = kmh.toFixed(1);
-        document.getElementById('paceVal').textContent = formatPace(kmh);
-        document.getElementById('pktInfo').textContent = '0x2ACD bontás: flags=' + b0.toString(16) + ' ' + b1.toString(16) + ' · spd=' + kmh.toFixed(1) + ' · tail=' + b18.toString(16);
-        document.getElementById('pktMap').textContent = '0x2ACD bájttérkép: [0..1]=' + b0.toString(16) + ' ' + b1.toString(16) + ' | [2..3]spd=' + kmh.toFixed(1) + ' | [4..5]=' + u16_4 + ' | [6..7]=' + u16_6 + ' | [18]=' + b18.toString(16);
-        targetSpeed = raw;
-      }
-      if (Date.now() - lastTick > 900) { lastTick = Date.now(); log('0x2ACD len=' + dv.byteLength + ' hex=' + toHex(dv)); }
-    }
-
-    function handleHrData(e) {
-      var v = e.target.value, bpm = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1);
-      document.getElementById('hrVal').textContent = bpm;
-      var maxH = Number(document.getElementById('maxHrInput').value) || 185, p = bpm / maxH;
-      document.getElementById('zoneVal').textContent = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
-    }
-
-    async function connectTreadmill() {
-      log('Futópad gomb');
-      if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
-      try {
-        var dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0x1826, 0x180d] });
-        tmDevice = dev;
-        dev.addEventListener('gattserverdisconnected', function() {
-          cpChar = null;
-          setBadge('tmBadge', (dev.name || 'FTMS') + ': bontva (újra)', 'warn');
-          document.getElementById('stVal').textContent = 'Megszakadt';
-          log('Futópad kapcsolat megszakadt');
-          tryAutoReconnect('FTMS', dev);
-        });
-        var srv = await dev.gatt.connect(), ftms = await srv.getPrimaryService(0x1826), dataCh = await ftms.getCharacteristic(0x2acd);
-        await dataCh.startNotifications();
-        dataCh.addEventListener('characteristicvaluechanged', handleFtmsData);
-        try { cpChar = await ftms.getCharacteristic(0x2ad9); await cpChar.startNotifications(); document.getElementById('cpVal').textContent = '0x2AD9: kész'; } catch (e) {}
-        hideErr(); setBadge('tmBadge', (dev.name || 'FTMS') + ': OK', 'ok'); document.getElementById('stVal').textContent = 'Csatlakozva'; requestWakeLock();
-      } catch (e) { showErr('Futópad: ' + (e.message || e)); }
-    }
-
-    async function connectHr() {
-      log('Pulzus gomb');
-      if (!navigator.bluetooth) return showErr('Web Bluetooth nem elérhető.');
-      try {
-        var dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
-        hrDevice = dev;
-        dev.addEventListener('gattserverdisconnected', function() {
-          setBadge('hrBadge', (dev.name || 'HR') + ': bontva (újra)', 'warn');
-          log('Pulzus kapcsolat megszakadt');
-          tryAutoReconnect('HR', dev);
-        });
-        var srv = await dev.gatt.connect(), hrSrv = await srv.getPrimaryService(0x180d), ch = await hrSrv.getCharacteristic(0x2a37);
-        await ch.startNotifications();
-        ch.addEventListener('characteristicvaluechanged', handleHrData);
-        hideErr(); setBadge('hrBadge', (dev.name || 'HR') + ': OK', 'ok'); requestWakeLock();
-      } catch (e) { showErr('Pulzus: ' + (e.message || e)); }
-    }
-
-    setInterval(function() {
-      var kmh = Number(document.getElementById('speedVal').textContent) || 0;
-      if (kmh > 0.05) {
-        if (!startedAt) startedAt = Date.now();
-        elapsedSec++; distKm += kmh / 3600;
-        speedSamples.push(kmh); if (kmh > maxSpeed) maxSpeed = kmh;
-        var hr = Number(document.getElementById('hrVal').textContent) || 0;
-        if (hr > 30) {
-          hrSamples.push(hr); if (hr > maxHr) maxHr = hr;
-          var maxH = Number(document.getElementById('maxHrInput').value) || 185, p = hr / maxH;
-          var z = p < 0.6 ? 'Z1' : p < 0.7 ? 'Z2' : p < 0.8 ? 'Z3' : p < 0.9 ? 'Z4' : 'Z5';
-          zoneSec[z] = (zoneSec[z] || 0) + 1; renderZoneBars();
-        }
-        if (document.getElementById('samplesChk').checked) seriesSamples.push({ t: elapsedSec, s: Number(kmh.toFixed(2)), h: hr || 0 });
-        if (activePlan) { planSec++; updatePlanBanner(); }
-        var avgKmh = distKm > 0 && elapsedSec > 0 ? (distKm / (elapsedSec / 3600)) : 0;
-        document.getElementById('timeVal').textContent = fmtMmSs(elapsedSec);
-        document.getElementById('distVal').textContent = 'Táv: ' + distKm.toFixed(2) + ' km';
-        document.getElementById('avgPaceVal').textContent = 'Átlag: ' + formatPace(avgKmh);
-        syncSaveButton();
-      }
-    }, 1000);
-
-    function copyLog() {
-      var btn = document.getElementById('btnCopy'), txt = document.getElementById('log').textContent || '';
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(function() { btn.textContent = 'Másolva ✓'; setTimeout(function() { btn.textContent = 'Napló másolása'; }, 1500); });
-      }
-    }
-    function clearLog() { document.getElementById('log').textContent = ''; hideErr(); }
-
-    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-      navigator.serviceWorker.getRegistrations().then(function(rs) { for (var i = 0; i < rs.length; i++) rs[i].unregister(); });
-    }
-    log('BOOT OK v2.4 | BT=' + Boolean(navigator.bluetooth));
   </script>
 </body>
 </html>
