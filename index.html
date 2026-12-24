@@ -48,7 +48,6 @@
     .kpi .val { font-size: 20px; font-weight: 800; }
     .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-    /* Vastag HR zónasáv + számok */
     .hr-zone-top {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       font-size: 12px; color: var(--muted);
@@ -83,7 +82,6 @@
     }
     .zone-alert { font-size: 12px; color: #ffd166; min-height: 16px; }
 
-    /* Oszlopos edzésterv a pulzus alatt */
     .plan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .plan-legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
     .plan-legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -93,67 +91,32 @@
     .dot.todo { background: #334155; }
 
     .plan-columns {
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      min-height: 158px;
-      padding: 10px 8px 6px;
-      background: #0d1118;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow-x: auto;
+      display: flex; align-items: flex-end; gap: 8px; min-height: 158px;
+      padding: 10px 8px 6px; background: #0d1118; border: 1px solid var(--border);
+      border-radius: 12px; overflow-x: auto;
     }
-    .plan-col {
-      flex: 1 1 0;
-      min-width: 72px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
-    .plan-bar-slot {
-      width: 100%;
-      height: 104px;
-      display: flex;
-      align-items: flex-end;
-    }
+    .plan-col { flex: 1 1 0; min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .plan-bar-slot { width: 100%; height: 104px; display: flex; align-items: flex-end; }
     .plan-bar {
-      width: 100%;
-      border-radius: 8px 8px 4px 4px;
-      position: relative;
-      overflow: hidden;
-      border: 1px solid #334155;
-      background: #1e293b;
-      transition: height .25s ease, border-color .2s ease;
+      width: 100%; border-radius: 8px 8px 4px 4px; position: relative; overflow: hidden;
+      border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease;
     }
-    .plan-bar.done {
-      background: linear-gradient(180deg, #22c55e, #15803d);
-      border-color: #4ade80;
-    }
-    .plan-bar.active {
-      background: #1e293b;
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
-    }
+    .plan-bar.done { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #4ade80; }
+    .plan-bar.active { background: #1e293b; border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
     .plan-bar-fill {
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      background: linear-gradient(180deg, #38bdf8, #0284c7);
-      transition: height .35s ease;
+      position: absolute; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(180deg, #38bdf8, #0284c7); transition: height .35s ease;
     }
-    .plan-col-top {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text);
-      white-space: nowrap;
-    }
-    .plan-col-meta {
-      text-align: center;
-      font-size: 11px;
-      line-height: 1.25;
-      color: var(--muted);
-    }
+    .plan-col-top { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
+    .plan-col-meta { text-align: center; font-size: 11px; line-height: 1.25; color: var(--muted); }
     .plan-col-meta b { color: var(--text); font-weight: 700; }
+
+    .block-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #0d1118; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; margin-top: 6px;
+    }
+    .mini-btn { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
 
     button, input, select {
       border: 1px solid var(--border); background: #1a2230; color: var(--text);
@@ -211,7 +174,6 @@
         <div class="zone-alert" id="zoneAlert"></div>
       </div>
 
-      <!-- Pulzus alatti oszlopos edzésterv -->
       <div class="card">
         <div class="plan-head">
           <strong id="activeBlockTitle">Edzésterv · Blokk: Szabad futás</strong>
@@ -248,7 +210,6 @@
         <div class="kpi"><div class="val" id="kpiEta">--:--</div><div class="lbl">Terv vége</div></div>
       </div>
 
-      <!-- BLE gombok egymás alatt: zöld csak csatlakozva -->
       <div class="stack">
         <button class="ble-btn" id="btnFtms">Futópad (nincs csatlakozva)</button>
         <button class="ble-btn" id="btnHr">Pulzus (nincs csatlakozva)</button>
@@ -301,12 +262,40 @@
       </div>
     </section>
 
-    <!-- SZERVIZ -->
+    <!-- SZERVIZ + BEÉPÍTETT ÉLŐ SZIMULÁTOR & EDZÉSTERVEZŐ -->
     <section class="view" id="view-service">
       <div class="card">
+        <strong>Belső élő szimulátor és edzéstervező</strong>
         <div class="row">
-          <a href="./sim.html" style="color:#7dd3fc;">Szimulátor (sim.html) megnyitása →</a>
+          <select id="simPresetSelect" style="flex:1;min-width:170px;">
+            <option value="base">Sablon: Z2 alap (4 blokk)</option>
+            <option value="tempo">Sablon: Tempó intervall</option>
+            <option value="pyramid">Sablon: Küszöbpiramis</option>
+          </select>
+          <button id="btnLoadPreset">Terv betöltése</button>
+          <select id="liveSimSpeed">
+            <option value="1">1x</option>
+            <option value="5" selected>5x</option>
+            <option value="15">15x</option>
+            <option value="30">30x</option>
+          </select>
+        </div>
+        <div class="row">
+          <button class="green" id="btnLiveSimStart">Élő oldal szimulálása</button>
+          <button class="orange" id="btnLiveSimStop">Szimuláció stop</button>
           <button id="btnSimSample">Gyors minta mentése</button>
+        </div>
+        <div class="row">
+          <input id="simBlockName" placeholder="Új blokk neve" style="flex:2;min-width:120px;" />
+          <input id="simBlockMin" type="number" value="4" min="1" style="width:72px;" />
+          <input id="simBlockSpeed" type="number" value="11.5" step="0.5" min="1" max="25" style="width:82px;" />
+          <select id="simBlockZone"><option>Z1</option><option>Z2</option><option selected>Z3</option><option>Z4</option><option>Z5</option></select>
+          <button id="btnSimAddBlock">+ Blokk</button>
+          <button id="btnSimResetPlan">Alap</button>
+        </div>
+        <div id="simBlockList"></div>
+        <div class="row">
+          <a href="./sim.html" style="color:#7dd3fc;">Régi külső szimulátor (sim.html) →</a>
         </div>
         <pre id="serviceLog">Készenlét.</pre>
       </div>
@@ -325,12 +314,28 @@
     const DB_NAME = 'RunLinkDB';
     const STORE = 'runs';
 
-    const DEFAULT_BLOCKS = [
-      { name: 'Bemelegítés', min: 5, speed: 8.0, zone: 'Z1' },
-      { name: 'Aerob alap', min: 10, speed: 10.0, zone: 'Z2' },
-      { name: 'Tempó', min: 6, speed: 12.5, zone: 'Z3' },
-      { name: 'Levezetés', min: 4, speed: 8.5, zone: 'Z1' }
-    ];
+    const PRESETS = {
+      base: [
+        { name: 'Bemelegítés', min: 5, speed: 8.0, zone: 'Z1' },
+        { name: 'Aerob alap', min: 10, speed: 10.0, zone: 'Z2' },
+        { name: 'Tempó', min: 6, speed: 12.5, zone: 'Z3' },
+        { name: 'Levezetés', min: 4, speed: 8.5, zone: 'Z1' }
+      ],
+      tempo: [
+        { name: 'Bemelegítés', min: 4, speed: 8.5, zone: 'Z1' },
+        { name: 'Tempó 1', min: 6, speed: 12.8, zone: 'Z3' },
+        { name: 'Pihenő', min: 3, speed: 8.2, zone: 'Z2' },
+        { name: 'Tempó 2', min: 6, speed: 13.2, zone: 'Z4' },
+        { name: 'Levezetés', min: 4, speed: 8.0, zone: 'Z1' }
+      ],
+      pyramid: [
+        { name: 'Z1 start', min: 3, speed: 7.8, zone: 'Z1' },
+        { name: 'Z2 fel', min: 5, speed: 10.2, zone: 'Z2' },
+        { name: 'Z3 csúcs', min: 5, speed: 12.6, zone: 'Z3' },
+        { name: 'Z4 max', min: 4, speed: 14.0, zone: 'Z4' },
+        { name: 'Z2 le', min: 5, speed: 9.8, zone: 'Z2' }
+      ]
+    };
 
     const state = {
       maxHr: 185,
@@ -340,6 +345,7 @@
       distanceKm: 0,
       elapsedSec: 0,
       running: false,
+      simActive: false,
       ftmsConnected: false,
       hrConnected: false,
       hrSamples: [],
@@ -347,7 +353,7 @@
       kcal: 0,
       zoneSec: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 },
       samples: [],
-      blocks: JSON.parse(localStorage.getItem(PLAN_KEY) || 'null') || DEFAULT_BLOCKS,
+      blocks: JSON.parse(localStorage.getItem(PLAN_KEY) || 'null') || PRESETS.base.slice(),
       blockIdx: 0,
       blockElapsedSec: 0,
       ftmsDevice: null,
@@ -355,6 +361,7 @@
     };
 
     let tickTimer = null;
+    let liveSimTimer = null;
 
     function logSvc(msg) {
       const el = document.getElementById('serviceLog');
@@ -370,9 +377,7 @@
     function formatPace(speedKmh) {
       if (!speedKmh || speedKmh <= 0.1) return '--:--';
       const totalSec = Math.round(3600 / speedKmh);
-      const m = Math.floor(totalSec / 60);
-      const s = totalSec % 60;
-      return `${m}:${String(s).padStart(2, '0')}`;
+      return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, '0')}`;
     }
 
     function formatMMSS(sec) {
@@ -382,11 +387,16 @@
 
     function getZoneIndex(bpm, maxHr = state.maxHr) {
       const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p));
-      let idx = cuts.findIndex(c => bpm <= c);
+      const idx = cuts.findIndex(c => bpm <= c);
       return idx === -1 ? 4 : idx;
     }
 
-    // Navigáció
+    function zoneTargetBpm(zoneStr, maxHr = state.maxHr) {
+      const z = Number(String(zoneStr || 'Z2').replace('Z', '')) || 2;
+      const centers = { 1: 0.56, 2: 0.66, 3: 0.76, 4: 0.86, 5: 0.95 };
+      return Math.round(maxHr * (centers[z] || 0.66));
+    }
+
     document.querySelectorAll('.nav button').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
@@ -397,7 +407,6 @@
       });
     });
 
-    // Zónakártya
     function renderHrZones(bpm, maxHr = state.maxHr) {
       state.bpm = bpm;
       const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p));
@@ -429,8 +438,7 @@
         delta === null ? '--' : (delta === 0 ? 'OK' : (delta > 0 ? `+Z${delta}` : `-Z${Math.abs(delta)}`));
 
       const follow = document.getElementById('autoZoneFollow').checked;
-      const alertEl = document.getElementById('zoneAlert');
-      alertEl.textContent = (valid && follow && (idx + 1) !== state.targetZone)
+      document.getElementById('zoneAlert').textContent = (valid && follow && (idx + 1) !== state.targetZone)
         ? `Célzóna: Z${state.targetZone} (jelenleg Z${idx + 1})` : '';
     }
 
@@ -500,7 +508,7 @@
 
     function updateLiveMetrics() {
       const activeBlk = state.blocks[state.blockIdx];
-      const displaySpeed = state.ftmsConnected ? state.speed : (state.running && activeBlk ? (Number(activeBlk.speed) || 0) : state.speed);
+      const displaySpeed = state.ftmsConnected ? state.speed : ((state.running || state.simActive) && activeBlk ? (Number(activeBlk.speed) || 0) : state.speed);
       const avgSpeed = state.elapsedSec > 0 ? (state.distanceKm / state.elapsedSec) * 3600 : 0;
 
       document.getElementById('kpiSpeed').textContent = (displaySpeed || 0).toFixed(1);
@@ -516,82 +524,160 @@
       renderPlanColumns();
     }
 
-    // Indítás / Megállítás
+    function stepSessionSecond(forcedSpeed = null, forcedHr = null) {
+      const activeBlk = state.blocks[state.blockIdx];
+      const stepSpeed = forcedSpeed !== null
+        ? forcedSpeed
+        : (state.ftmsConnected ? state.speed : (Number(activeBlk?.speed) || state.speed || 0));
+
+      state.elapsedSec += 1;
+      state.blockElapsedSec += 1;
+      state.distanceKm += stepSpeed / 3600;
+
+      const hrVal = forcedHr !== null ? forcedHr : state.bpm;
+      const kcalRate = hrVal ? Math.max(4, (hrVal - 60) * 0.14) : (stepSpeed > 0 ? stepSpeed * 1.15 : 0);
+      state.kcal += kcalRate / 60;
+
+      let zoneKey = null;
+      if (typeof hrVal === 'number' && hrVal > 0) {
+        zoneKey = `Z${getZoneIndex(hrVal, state.maxHr) + 1}`;
+        state.zoneSec[zoneKey] = (state.zoneSec[zoneKey] || 0) + 1;
+      }
+
+      if (activeBlk) {
+        const blkSec = Math.max(60, (Number(activeBlk.min) || 1) * 60);
+        if (state.blockElapsedSec >= blkSec) {
+          if (state.blockIdx < state.blocks.length - 1) {
+            state.blockIdx += 1;
+            state.blockElapsedSec = 0;
+            logSvc(`Következő blokk: ${state.blocks[state.blockIdx].name}`);
+          } else {
+            state.blockElapsedSec = blkSec;
+          }
+        }
+      }
+
+      state.samples.push({ t: state.elapsedSec, speed: stepSpeed, hr: hrVal || null, zone: zoneKey });
+    }
+
     document.getElementById('btnStart').onclick = () => {
       if (state.running) return;
       state.running = true;
       const pill = document.getElementById('pillState');
-      pill.textContent = 'Fut';
+      pill.textContent = state.simActive ? 'Szimuláció' : 'Fut';
       pill.classList.add('ok');
       logSvc('Edzés elindítva.');
-      renderPlanColumns();
 
       tickTimer = setInterval(() => {
-        if (!state.running) return;
-        const activeBlk = state.blocks[state.blockIdx];
-        const stepSpeed = state.ftmsConnected ? state.speed : (Number(activeBlk?.speed) || state.speed || 0);
-
-        state.elapsedSec += 1;
-        state.blockElapsedSec += 1;
-        state.distanceKm += stepSpeed / 3600;
-
-        const kcalRate = state.bpm ? Math.max(4, (state.bpm - 60) * 0.14) : (stepSpeed > 0 ? stepSpeed * 1.15 : 0);
-        state.kcal += kcalRate / 60;
-
-        let zoneKey = null;
-        if (typeof state.bpm === 'number' && state.bpm > 0) {
-          zoneKey = `Z${getZoneIndex(state.bpm, state.maxHr) + 1}`;
-          state.zoneSec[zoneKey] = (state.zoneSec[zoneKey] || 0) + 1;
-        }
-
-        if (activeBlk) {
-          const blkSec = Math.max(60, (Number(activeBlk.min) || 1) * 60);
-          if (state.blockElapsedSec >= blkSec) {
-            if (state.blockIdx < state.blocks.length - 1) {
-              state.blockIdx += 1;
-              state.blockElapsedSec = 0;
-              logSvc(`Következő blokk: ${state.blocks[state.blockIdx].name}`);
-            } else {
-              state.blockElapsedSec = blkSec;
-            }
-          }
-        }
-
-        state.samples.push({
-          t: state.elapsedSec,
-          speed: stepSpeed,
-          hr: state.bpm || null,
-          zone: zoneKey
-        });
+        if (!state.running || state.simActive) return;
+        stepSessionSecond();
         updateLiveMetrics();
       }, 1000);
     };
 
     document.getElementById('btnStop').onclick = () => {
       state.running = false;
+      state.simActive = false;
       clearInterval(tickTimer);
+      clearInterval(liveSimTimer);
       tickTimer = null;
+      liveSimTimer = null;
       const pill = document.getElementById('pillState');
       pill.textContent = 'Megállítva';
       pill.classList.remove('ok');
-      logSvc('Edzés megállítva.');
+      logSvc('Edzés / szimuláció leállítva.');
     };
 
-    // Terv blokkok
+    // Terv blokkok + szimulátor-tervező szinkron
     function renderBlocks() {
       localStorage.setItem(PLAN_KEY, JSON.stringify(state.blocks));
-      document.getElementById('blockList').innerHTML = state.blocks
-        .map((b, i) => `${i + 1}. <b>${b.name}</b> — ${b.min} perc · ${Number(b.speed || 8).toFixed(1)} km/h (${formatPace(b.speed)}/km) · ${b.zone}`).join('<br>');
+      const html = state.blocks.map((b, i) =>
+        `${i + 1}. <b>${b.name}</b> — ${b.min} perc · ${Number(b.speed || 8).toFixed(1)} km/h (${formatPace(b.speed)}/km) · ${b.zone}`
+      ).join('<br>');
+      document.getElementById('blockList').innerHTML = html;
+
+      document.getElementById('simBlockList').innerHTML = state.blocks.map((b, i) =>
+        `<div class="block-row">
+          <span><b>${i + 1}. ${b.name}</b> · ${b.min}p · ${Number(b.speed || 8).toFixed(1)} km/h · ${b.zone}</span>
+          <button class="mini-btn orange" onclick="removeBlock(${i})">✕</button>
+        </div>`
+      ).join('');
       updateLiveMetrics();
     }
-    document.getElementById('btnAddBlock').onclick = () => {
-      const name = document.getElementById('blockName').value.trim() || 'Egyedi blokk';
-      const min = Math.max(1, Number(document.getElementById('blockMin').value) || 5);
-      const speed = Math.max(1, Number(document.getElementById('blockSpeed').value) || 10);
-      const zone = document.getElementById('blockZone').value;
-      state.blocks.push({ name, min, speed, zone });
+
+    window.removeBlock = idx => {
+      if (state.blocks.length <= 1) return;
+      state.blocks.splice(idx, 1);
+      state.blockIdx = Math.min(state.blockIdx, state.blocks.length - 1);
+      state.blockElapsedSec = 0;
       renderBlocks();
     };
+
+    function addBlockFromInputs(nameId, minId, speedId, zoneId) {
+      const name = document.getElementById(nameId).value.trim() || 'Egyedi blokk';
+      const min = Math.max(1, Number(document.getElementById(minId).value) || 5);
+      const speed = Math.max(1, Number(document.getElementById(speedId).value) || 10);
+      const zone = document.getElementById(zoneId).value;
+      state.blocks.push({ name, min, speed, zone });
+      renderBlocks();
+    }
+
+    document.getElementById('btnAddBlock').onclick = () => addBlockFromInputs('blockName', 'blockMin', 'blockSpeed', 'blockZone');
+    document.getElementById('btnSimAddBlock').onclick = () => addBlockFromInputs('simBlockName', 'simBlockMin', 'simBlockSpeed', 'simBlockZone');
+    document.getElementById('btnSimResetPlan').onclick = () => {
+      state.blocks = PRESETS.base.slice();
+      state.blockIdx = 0;
+      state.blockElapsedSec = 0;
+      renderBlocks();
+      logSvc('Alap edzésterv visszaállítva.');
+    };
+    document.getElementById('btnLoadPreset').onclick = () => {
+      const key = document.getElementById('simPresetSelect').value;
+      state.blocks = (PRESETS[key] || PRESETS.base).map(b => ({ ...b }));
+      state.blockIdx = 0;
+      state.blockElapsedSec = 0;
+      renderBlocks();
+      logSvc(`Sablon betöltve: ${key}`);
+    };
+
+    // Belső élő szimulátor
+    function startLivePageSim() {
+      if (liveSimTimer) return;
+      const mult = Number(document.getElementById('liveSimSpeed')?.value || 5);
+      state.simActive = true;
+      state.running = true;
+      const pill = document.getElementById('pillState');
+      pill.textContent = `Szim ${mult}x`;
+      pill.classList.add('ok');
+      setBleButtonState('btnFtms', true, 'Futópad (szimulált)', 'Futópad (nincs csatlakozva)');
+      setBleButtonState('btnHr', true, 'Pulzus (szimulált)', 'Pulzus (nincs csatlakozva)');
+      document.getElementById('pillFtms').textContent = 'FS-DD8C74: SIM';
+      document.getElementById('pillHr').textContent = 'Forerunner: SIM';
+      logSvc(`Belső élő szimuláció indítva (${mult}x).`);
+
+      let step = 0;
+      liveSimTimer = setInterval(() => {
+        for (let i = 0; i < mult; i++) {
+          const blk = state.blocks[state.blockIdx] || { speed: 9.5, zone: 'Z2' };
+          const simSpeed = Number(blk.speed || 9.5);
+          const jitter = ((step * 7 + i * 3) % 9) - 4;
+          const simHr = Math.max(95, Math.min(state.maxHr, zoneTargetBpm(blk.zone, state.maxHr) + jitter));
+          state.speed = simSpeed;
+          stepSessionSecond(simSpeed, simHr);
+          renderHrZones(simHr, state.maxHr);
+          step += 1;
+        }
+        updateLiveMetrics();
+      }, 1000);
+    }
+
+    document.getElementById('btnLiveSimStart').onclick = startLivePageSim;
+    document.getElementById('btnLiveSimStop').onclick = () => {
+      document.getElementById('btnStop').click();
+      setBleButtonState('btnFtms', state.ftmsConnected, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
+      setBleButtonState('btnHr', state.hrConnected, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
+    };
+
     document.getElementById('maxHrInput').onchange = e => {
       state.maxHr = Math.max(120, Number(e.target.value) || 185);
       renderHrZones(state.bpm, state.maxHr);
@@ -657,7 +743,7 @@
       ).join('');
     }
 
-    // Web Bluetooth (FS-DD8C74 + Forerunner)
+    // Web Bluetooth
     document.getElementById('btnFtms').onclick = async () => {
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }] });
@@ -667,19 +753,13 @@
           setBleButtonState('btnFtms', false, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
           document.getElementById('pillFtms').textContent = 'FS-DD8C74: bontva';
           document.getElementById('pillFtms').classList.remove('ok');
-          logSvc('FTMS bontva.');
         });
         await dev.gatt.connect();
         state.ftmsConnected = true;
         setBleButtonState('btnFtms', true, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
         document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK';
         document.getElementById('pillFtms').classList.add('ok');
-        logSvc('FTMS csatlakoztatva: ' + (dev.name || 'FS-DD8C74'));
-      } catch (e) {
-        state.ftmsConnected = false;
-        setBleButtonState('btnFtms', false, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
-        logSvc('FTMS hiba: ' + e.message);
-      }
+      } catch (e) { logSvc('FTMS hiba: ' + e.message); }
     };
 
     document.getElementById('btnHr').onclick = async () => {
@@ -691,7 +771,6 @@
           setBleButtonState('btnHr', false, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
           document.getElementById('pillHr').textContent = 'Forerunner: bontva';
           document.getElementById('pillHr').classList.remove('ok');
-          logSvc('HR bontva.');
         });
         const srv = await dev.gatt.connect();
         const svc = await srv.getPrimaryService(0x180d);
@@ -706,15 +785,9 @@
         setBleButtonState('btnHr', true, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
         document.getElementById('pillHr').textContent = 'Forerunner: OK';
         document.getElementById('pillHr').classList.add('ok');
-        logSvc('HR értesítés aktív.');
-      } catch (e) {
-        state.hrConnected = false;
-        setBleButtonState('btnHr', false, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
-        logSvc('HR hiba: ' + e.message);
-      }
+      } catch (e) { logSvc('HR hiba: ' + e.message); }
     };
 
-    // Mentés & export
     async function saveCurrent(label = 'Élő futás') {
       const durationSec = state.elapsedSec || 720;
       const distanceKm = state.distanceKm || 1.49;
@@ -734,17 +807,13 @@
         kcal: Math.round(state.kcal),
         zoneSec: { ...state.zoneSec },
         blocks: state.blocks,
-        devices: {
-          ftms: state.ftmsDevice?.name || 'FS-DD8C74',
-          hr: state.hrDevice?.name || 'Forerunner'
-        },
         samples: state.samples.length ? state.samples : [{ t: 1, speed: 8.5, hr: 142, zone: 'Z3' }]
       });
       logSvc('Mentve IndexedDB-be: ' + label);
       renderLogs();
     }
 
-    document.getElementById('btnSave').onclick = () => saveCurrent('Élő futás');
+    document.getElementById('btnSave').onclick = () => saveCurrent(state.simActive ? 'Szimulált élő futás' : 'Élő futás');
     document.getElementById('btnSimSample').onclick = () => saveCurrent('Szimulált minta');
 
     function downloadFile(name, content, type) {
