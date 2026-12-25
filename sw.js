@@ -1,4 +1,4 @@
-const CACHE_NAME = 'runlink-v25-23';
+const CACHE_NAME = 'runlink-v25-24';
 const STATIC_ASSETS = [
   './',
   './index.html',
