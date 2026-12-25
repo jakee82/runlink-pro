@@ -26,6 +26,11 @@
     .kpi { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
     .kpi .val { font-size: 18px; font-weight: 800; }
     .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .tune-box { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; display: grid; gap: 6px; }
+    .tune-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+    .tune-head b { color: var(--text); font-size: 13px; }
+    .tune-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tune-btns button { padding: 7px 8px; font-size: 14px; border-radius: 9px; }
     .hr-zone-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
     #hrZoneLabel { flex: 1; min-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hero-row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; align-items: center; margin: 2px 0 6px; }
@@ -247,6 +252,29 @@
       </div>
 
       <div class="card">
+        <strong>Pulzuskövetés finomhangolás (+/-)</strong>
+        <div class="grid-3">
+          <div class="tune-box">
+            <div class="tune-head"><span>Hűtés (mp)</span><b id="tuneCooldownVal">12s</b></div>
+            <div class="tune-btns"><button class="mini-btn" id="btnCooldownMinus">-</button><button class="mini-btn" id="btnCooldownPlus">+</button></div>
+          </div>
+          <div class="tune-box">
+            <div class="tune-head"><span>Lépésköz</span><b id="tuneStepVal">0.5</b></div>
+            <div class="tune-btns"><button class="mini-btn" id="btnStepMinus">-</button><button class="mini-btn" id="btnStepPlus">+</button></div>
+          </div>
+          <div class="tune-box">
+            <div class="tune-head"><span>Zónaeltolás</span><b id="tuneBiasVal">0</b></div>
+            <div class="tune-btns"><button class="mini-btn" id="btnBiasMinus">-</button><button class="mini-btn" id="btnBiasPlus">+</button></div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="mini-btn" id="btnNudgeMinus">-0.5 km/h most</button>
+          <button class="mini-btn green" id="btnNudgePlus">+0.5 km/h most</button>
+          <button class="mini-btn" id="btnTuneReset">Alaphelyzet</button>
+        </div>
+      </div>
+
+      <div class="card">
         <strong>Belső szimulátor és log</strong>
         <div class="row">
           <select id="simPresetSelect" style="flex:1;min-width:170px;"><option value="base">Sablon: Z2 alap</option><option value="tempo">Sablon: Tempó</option><option value="pyramid">Sablon: Piramis</option></select>
@@ -273,14 +301,14 @@
   </nav>
 
   <script>
-    const PLAN_KEY = 'runlink_custom_plan_v25_cols', SAVED_PLANS_KEY = 'runlink_saved_plans_v25', DB_NAME = 'RunLinkDB', STORE = 'runs', ACTIVE_SPEED_THRESHOLD = 5.0, HR_CTRL_COOLDOWN_MS = 12000;
+    const PLAN_KEY = 'runlink_custom_plan_v25_cols', SAVED_PLANS_KEY = 'runlink_saved_plans_v25', DB_NAME = 'RunLinkDB', STORE = 'runs', ACTIVE_SPEED_THRESHOLD = 5.0;
     const PRESETS = {
       base: [{ name: 'Bemelegítés', min: 5, speed: 8.0, zone: 'Z1' }, { name: 'Aerob alap', min: 10, speed: 10.0, zone: 'Z2' }, { name: 'Tempó', min: 6, speed: 12.5, zone: 'Z3' }, { name: 'Levezetés', min: 4, speed: 8.5, zone: 'Z1' }],
       tempo: [{ name: 'Bemelegítés', min: 4, speed: 8.5, zone: 'Z1' }, { name: 'Tempó 1', min: 6, speed: 12.8, zone: 'Z3' }, { name: 'Pihenő', min: 3, speed: 8.2, zone: 'Z2' }, { name: 'Levezetés', min: 4, speed: 8.0, zone: 'Z1' }],
       pyramid: [{ name: 'Z1 start', min: 3, speed: 7.8, zone: 'Z1' }, { name: 'Z2 fel', min: 5, speed: 10.2, zone: 'Z2' }, { name: 'Z3 csúcs', min: 5, speed: 12.6, zone: 'Z3' }]
     };
     const state = {
-      maxHr: 185, targetZone: 2, autoZoneMode: 'speed', bpm: null, speed: 0, targetSpeed: 8.0, distanceKm: 0, elapsedSec: 0, running: false, starting: false, simActive: false, ftmsConnected: false, hrConnected: false, ftmsDataReceived: false,
+      maxHr: 185, targetZone: 2, autoZoneMode: 'speed', hrCooldownMs: 12000, hrStepKmh: 0.5, hrZoneBias: 0, bpm: null, speed: 0, targetSpeed: 8.0, distanceKm: 0, elapsedSec: 0, running: false, starting: false, simActive: false, ftmsConnected: false, hrConnected: false, ftmsDataReceived: false,
       saving: false, lastSaveHash: '', lastSaveAt: 0, lastHrCtrlAt: 0, hrSamples: [], maxHrSeen: 0, kcal: 0, zoneSec: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }, samples: [],
       blocks: JSON.parse(localStorage.getItem(PLAN_KEY) || 'null') || PRESETS.base.slice(),
       savedPlans: JSON.parse(localStorage.getItem(SAVED_PLANS_KEY) || 'null') || [{ id: 'default-base', name: 'Alap Z2 edzés', blocks: PRESETS.base.slice() }],
@@ -296,10 +324,16 @@
     function formatMMSS(sec) { const s = Math.max(0, Math.round(sec)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     function getZoneIndex(bpm, maxHr = state.maxHr) { const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p)); const i = cuts.findIndex(c => bpm <= c); return i === -1 ? 4 : i; }
     function zoneTargetBpm(zStr, maxHr = state.maxHr) { const z = Number(String(zStr || 'Z2').replace('Z', '')) || 2; return Math.round(maxHr * ({ 1: 0.56, 2: 0.66, 3: 0.76, 4: 0.86, 5: 0.95 }[z] || 0.66)); }
+    function updateTuneUi() {
+      document.getElementById('tuneCooldownVal').textContent = `${Math.round(state.hrCooldownMs / 1000)}s`;
+      document.getElementById('tuneStepVal').textContent = state.hrStepKmh.toFixed(1);
+      document.getElementById('tuneBiasVal').textContent = (state.hrZoneBias > 0 ? `+${state.hrZoneBias}` : `${state.hrZoneBias}`);
+    }
     function updateDiagUi() {
       document.getElementById('diag0x2acdCount').textContent = state.diag.pkt2acd; document.getElementById('diag0x2a37Count').textContent = state.diag.pkt2a37;
       document.getElementById('diagCtrlStatus').textContent = state.diag.ctrlWritable ? 'IGEN' : 'NEM'; document.getElementById('diagLastSpeed').textContent = (state.speed || 0).toFixed(1);
       document.getElementById('diagRawHex').textContent = `Utolsó 0x2ACD HEX: ${state.diag.lastHex} · 0x2AD9 válasz: ${state.diag.lastCtrlResp}`;
+      updateTuneUi();
     }
     async function requestWakeLock() { try { if ('wakeLock' in navigator && !state.wakeLock) { state.wakeLock = await navigator.wakeLock.request('screen'); state.wakeLock.addEventListener('release', () => { state.wakeLock = null; }); } } catch (_) {} }
     async function releaseWakeLock() { try { if (state.wakeLock) { await state.wakeLock.release(); state.wakeLock = null; } } catch (_) {} }
@@ -351,17 +385,18 @@
 
     function applyHrAutoControl(currentZ) {
       if (state.autoZoneMode !== 'hr' || !state.running || state.starting || state.simActive || !state.ftmsConnected) return;
-      const diff = currentZ - state.targetZone;
+      const effectiveTarget = Math.max(1, Math.min(5, state.targetZone + state.hrZoneBias));
+      const diff = currentZ - effectiveTarget;
       if (diff === 0) return;
       const now = Date.now();
-      if (now - state.lastHrCtrlAt < HR_CTRL_COOLDOWN_MS) return;
-      const stepMag = Math.abs(diff) >= 2 ? 1.0 : 0.5;
+      if (now - state.lastHrCtrlAt < state.hrCooldownMs) return;
+      const stepMag = Math.abs(diff) >= 2 ? Math.min(1.5, Number((state.hrStepKmh * 1.5).toFixed(1))) : state.hrStepKmh;
       const deltaStep = diff > 0 ? -stepMag : stepMag;
       const base = Number(state.targetSpeed || state.speed || state.blocks[state.blockIdx]?.speed || 3.0);
       const nextSpeed = Math.max(0.5, Math.min(18.0, Number((base + deltaStep).toFixed(1))));
       if (nextSpeed === base) return;
       state.lastHrCtrlAt = now;
-      logSvc(`Pulzusvezérlés (Z${currentZ} → cél Z${state.targetZone}, ${deltaStep > 0 ? '+' : ''}${deltaStep.toFixed(1)}): ${base.toFixed(1)} → ${nextSpeed.toFixed(1)} km/h`);
+      logSvc(`Pulzusvezérlés (Z${currentZ} → cél Z${effectiveTarget}, ${deltaStep > 0 ? '+' : ''}${deltaStep.toFixed(1)}): ${base.toFixed(1)} → ${nextSpeed.toFixed(1)} km/h`);
       sendTargetSpeedKmh(nextSpeed);
     }
 
@@ -485,6 +520,17 @@
     document.getElementById('btnCancelEditBlock').onclick = resetBlockEditor;
     document.getElementById('btnAddBlock').onclick = () => { const item = { name: document.getElementById('blockName').value.trim() || 'Egyedi blokk', min: Math.max(1, Number(document.getElementById('blockMin').value) || 5), speed: Math.max(1, Number(document.getElementById('blockSpeed').value) || 10), zone: document.getElementById('blockZone').value }; if (state.editingBlockIdx !== null) { state.blocks[state.editingBlockIdx] = item; resetBlockEditor(); } else state.blocks.push(item); renderBlocks(); };
     document.getElementById('btnLoadPreset').onclick = () => { const k = document.getElementById('simPresetSelect').value; state.blocks = (PRESETS[k] || PRESETS.base).map(b => ({ ...b })); renderBlocks(); resetSessionCounters('sablon: ' + k); };
+
+    document.getElementById('btnCooldownMinus').onclick = () => { state.hrCooldownMs = Math.max(4000, state.hrCooldownMs - 2000); updateTuneUi(); logSvc(`Finomhangolás: hűtés ${state.hrCooldownMs / 1000}s`); };
+    document.getElementById('btnCooldownPlus').onclick = () => { state.hrCooldownMs = Math.min(30000, state.hrCooldownMs + 2000); updateTuneUi(); logSvc(`Finomhangolás: hűtés ${state.hrCooldownMs / 1000}s`); };
+    document.getElementById('btnStepMinus').onclick = () => { state.hrStepKmh = Math.max(0.5, Number((state.hrStepKmh - 0.5).toFixed(1))); updateTuneUi(); logSvc(`Finomhangolás: lépésköz ${state.hrStepKmh.toFixed(1)} km/h`); };
+    document.getElementById('btnStepPlus').onclick = () => { state.hrStepKmh = Math.min(1.5, Number((state.hrStepKmh + 0.5).toFixed(1))); updateTuneUi(); logSvc(`Finomhangolás: lépésköz ${state.hrStepKmh.toFixed(1)} km/h`); };
+    document.getElementById('btnBiasMinus').onclick = () => { state.hrZoneBias = Math.max(-2, state.hrZoneBias - 1); state.lastHrCtrlAt = 0; updateTuneUi(); logSvc(`Finomhangolás: zónaeltolás ${state.hrZoneBias}`); };
+    document.getElementById('btnBiasPlus').onclick = () => { state.hrZoneBias = Math.min(2, state.hrZoneBias + 1); state.lastHrCtrlAt = 0; updateTuneUi(); logSvc(`Finomhangolás: zónaeltolás ${state.hrZoneBias}`); };
+    document.getElementById('btnTuneReset').onclick = () => { state.hrCooldownMs = 12000; state.hrStepKmh = 0.5; state.hrZoneBias = 0; state.lastHrCtrlAt = 0; updateTuneUi(); logSvc('Finomhangolás alaphelyzetbe állítva (12s, 0.5, 0).'); };
+    async function nudgeSpeedNow(delta) { const base = Number(state.targetSpeed || state.speed || state.blocks[state.blockIdx]?.speed || 3.0); const next = Math.max(0.5, Math.min(18.0, Number((base + delta).toFixed(1)))); state.lastHrCtrlAt = Date.now(); logSvc(`Kézi finomhangolás: ${base.toFixed(1)} → ${next.toFixed(1)} km/h`); if (state.ftmsConnected && !state.simActive) await sendTargetSpeedKmh(next); else { state.targetSpeed = next; state.speed = next; updateLiveMetrics(); } }
+    document.getElementById('btnNudgeMinus').onclick = () => nudgeSpeedNow(-0.5);
+    document.getElementById('btnNudgePlus').onclick = () => nudgeSpeedNow(0.5);
 
     document.getElementById('btnLiveSimStart').onclick = () => {
       if (liveSimTimer) return; resetSessionCounters('szim'); const mult = Number(document.getElementById('liveSimSpeed').value || 5); startSessionClock(true); let step = 0;
