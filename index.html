@@ -171,6 +171,7 @@
       border-radius: 12px; padding: 10px; font-size: 14px;
     }
     button { font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.ble-btn { background: var(--ble-idle); border-color: var(--ble-border); color: #cbd5e1; padding: 9px 10px; font-size: 13px; }
     button.ble-btn.connected { background: var(--green); border-color: var(--green); color: #fff; }
     button.green { background: var(--green); border-color: var(--green); color: #fff; }
@@ -180,6 +181,18 @@
     .muted { color: var(--muted); font-size: 12px; line-height: 1.35; }
     canvas { width: 100%; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; }
     pre { margin: 0; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(5, 8, 13, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 420px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: grid; gap: 10px; box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+    }
 
     .nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
@@ -253,7 +266,7 @@
       <div class="grid-3">
         <button class="green" id="btnStart">Indítás</button>
         <button class="orange" id="btnStop">Megállítás</button>
-        <button id="btnSave">Edzés mentése</button>
+        <button id="btnResetModal">Nullázás / Újratöltés</button>
       </div>
 
       <div class="grid-4">
@@ -440,6 +453,21 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="resetModal">
+    <div class="modal-card">
+      <strong>Edzés lezárása / Nullázás</strong>
+      <div class="muted" id="resetModalSummary">Idő: 00:00 · Táv: 0.00 km · kcal: 0</div>
+      <div class="grid-2">
+        <button class="green" id="btnModalSaveReset">Mentés és nullázás</button>
+        <button class="orange" id="btnModalResetOnly">Csak nullázás</button>
+      </div>
+      <div class="grid-2">
+        <button id="btnModalReload">Oldal újratöltés</button>
+        <button id="btnModalCancel">Mégse</button>
+      </div>
+    </div>
+  </div>
+
   <nav class="nav">
     <button class="active" data-view="live">Élő</button>
     <button data-view="plan">Terv</button>
@@ -480,7 +508,7 @@
     const state = {
       maxHr: 185, targetZone: 2, bpm: null, speed: 0, distanceKm: 0, elapsedSec: 0,
       running: false, simActive: false, ftmsConnected: false, hrConnected: false,
-      ftmsDataReceived: false,
+      ftmsDataReceived: false, saving: false, lastSaveHash: '', lastSaveAt: 0,
       hrSamples: [], maxHrSeen: 0, kcal: 0,
       zoneSec: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 },
       samples: [],
@@ -572,13 +600,10 @@
     async function sendFtmsCommand(opCode, extraBytes = []) {
       if (!state.ftmsConnected || !state.ftmsControlChar) {
         document.getElementById('gattStatus').textContent = '0x2AD9: nincs csatlakoztatott vezérlő';
-        logSvc('0x2AD9 parancs kihagyva: nincs vezérlő karakterisztika.');
         return false;
       }
       try {
-        if (opCode !== 0x00) {
-          await state.ftmsControlChar.writeValue(new Uint8Array([0x00]));
-        }
+        if (opCode !== 0x00) await state.ftmsControlChar.writeValue(new Uint8Array([0x00]));
         await state.ftmsControlChar.writeValue(new Uint8Array([opCode, ...extraBytes]));
         const label = opCode === 0x00 ? 'ReqCtrl (0x00)' : (opCode === 0x07 ? 'Start (0x07)' : (opCode === 0x08 ? 'Stop (0x08)' : `0x${opCode.toString(16)}`));
         document.getElementById('gattStatus').textContent = `0x2AD9: ${label} OK · 0x2ACD: ${state.ftmsDataReceived ? 'élő (' + state.diag.pkt2acd + ')' : 'vár'}`;
@@ -603,10 +628,7 @@
       let offset = 2;
       const moreData = (flags & 0x0001) !== 0;
       let speedKmh = null;
-      if (!moreData) {
-        speedKmh = dv.getUint16(offset, true) * 0.01;
-        offset += 2;
-      }
+      if (!moreData) { speedKmh = dv.getUint16(offset, true) * 0.01; offset += 2; }
       if (flags & 0x0002) offset += 2;
       let totalDistKm = null;
       if (flags & 0x0004) {
@@ -753,13 +775,30 @@
       state.running = false; state.simActive = false;
       clearInterval(tickTimer); clearInterval(liveSimTimer); tickTimer = null; liveSimTimer = null; releaseWakeLock();
       const pill = document.getElementById('pillState'); pill.textContent = 'Megállítva'; pill.classList.remove('ok');
-      setBleButtonState('btnFtms', state.ftmsConnected, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
-      setBleButtonState('btnHr', state.hrConnected, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
-      document.getElementById('pillFtms').textContent = state.ftmsConnected ? 'FS-DD8C74: OK' : 'FS-DD8C74: --';
-      document.getElementById('pillHr').textContent = state.hrConnected ? 'Forerunner: OK' : 'Forerunner: --';
-      document.getElementById('pillFtms').classList.toggle('ok', state.ftmsConnected);
-      document.getElementById('pillHr').classList.toggle('ok', state.hrConnected);
       updateLiveMetrics();
+    };
+
+    const resetModal = document.getElementById('resetModal');
+    function openResetModal() {
+      document.getElementById('resetModalSummary').textContent =
+        `Idő: ${formatMMSS(state.elapsedSec)} · Táv: ${state.distanceKm.toFixed(2)} km · kcal: ${Math.round(state.kcal)}`;
+      resetModal.classList.add('open');
+    }
+    function closeResetModal() { resetModal.classList.remove('open'); }
+    document.getElementById('btnResetModal').onclick = openResetModal;
+    document.getElementById('btnModalCancel').onclick = closeResetModal;
+    document.getElementById('btnModalResetOnly').onclick = () => {
+      closeResetModal();
+      resetSessionCounters('kézi nullázás');
+    };
+    document.getElementById('btnModalReload').onclick = () => {
+      closeResetModal();
+      location.reload();
+    };
+    document.getElementById('btnModalSaveReset').onclick = async () => {
+      closeResetModal();
+      await saveCurrent(state.simActive ? 'Szimulált élő futás' : 'Élő futás', state.simActive);
+      resetSessionCounters('mentés után');
     };
 
     function persistPlans() {
@@ -783,17 +822,13 @@
     window.loadSavedPlan = id => {
       const found = state.savedPlans.find(p => p.id === id);
       if (!found) return;
-      state.activePlanId = found.id;
-      state.blocks = found.blocks.map(b => ({ ...b }));
+      state.activePlanId = found.id; state.blocks = found.blocks.map(b => ({ ...b }));
       document.getElementById('planNameInput').value = found.name;
-      renderBlocks();
-      resetSessionCounters('terv: ' + found.name);
+      renderBlocks(); resetSessionCounters('terv: ' + found.name);
     };
     window.renameSavedPlan = id => {
-      const found = state.savedPlans.find(p => p.id === id);
-      if (!found) return;
-      const next = prompt('Új edzésterv neve:', found.name);
-      if (!next || !next.trim()) return;
+      const found = state.savedPlans.find(p => p.id === id); if (!found) return;
+      const next = prompt('Új edzésterv neve:', found.name); if (!next || !next.trim()) return;
       found.name = next.trim(); persistPlans(); renderSavedPlans();
     };
     window.deleteSavedPlan = id => {
@@ -805,16 +840,13 @@
     document.getElementById('btnSavePlan').onclick = () => {
       const name = document.getElementById('planNameInput').value.trim() || `Terv ${state.savedPlans.length + 1}`;
       const newPlan = { id: 'plan-' + Date.now(), name, blocks: state.blocks.map(b => ({ ...b })) };
-      state.savedPlans.unshift(newPlan); state.activePlanId = newPlan.id;
-      persistPlans(); renderSavedPlans();
+      state.savedPlans.unshift(newPlan); state.activePlanId = newPlan.id; persistPlans(); renderSavedPlans();
     };
     document.getElementById('btnUpdatePlan').onclick = () => {
       const found = state.savedPlans.find(p => p.id === state.activePlanId);
       if (!found) { document.getElementById('btnSavePlan').click(); return; }
-      const newName = document.getElementById('planNameInput').value.trim();
-      if (newName) found.name = newName;
-      found.blocks = state.blocks.map(b => ({ ...b }));
-      persistPlans(); renderSavedPlans();
+      const newName = document.getElementById('planNameInput').value.trim(); if (newName) found.name = newName;
+      found.blocks = state.blocks.map(b => ({ ...b })); persistPlans(); renderSavedPlans();
     };
     function resetBlockEditor() {
       state.editingBlockIdx = null;
@@ -870,8 +902,7 @@
     document.getElementById('btnLoadPreset').onclick = () => {
       const key = document.getElementById('simPresetSelect').value;
       state.blocks = (PRESETS[key] || PRESETS.base).map(b => ({ ...b }));
-      renderBlocks();
-      resetSessionCounters('sablon: ' + key);
+      renderBlocks(); resetSessionCounters('sablon: ' + key);
     };
 
     function startLivePageSim() {
@@ -904,10 +935,7 @@
     document.getElementById('btnTestStop').onclick = () => sendFtmsCommand(0x08, [0x01]);
 
     document.getElementById('btnScanGatt').onclick = async () => {
-      if (!state.ftmsServer || !state.ftmsServer.connected) {
-        logSvc('GATT scan: előbb csatlakozz a Futópad gombra.');
-        return;
-      }
+      if (!state.ftmsServer || !state.ftmsServer.connected) { logSvc('GATT scan: előbb csatlakozz a Futópad gombra.'); return; }
       try {
         const svcs = await state.ftmsServer.getPrimaryServices();
         logSvc(`GATT szolgáltatások (${svcs.length} db):`);
@@ -1057,39 +1085,22 @@
     document.getElementById('btnFtms').onclick = async () => {
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }] });
-        state.ftmsDevice = dev;
-        state.ftmsDataReceived = false;
-        state.diag.pkt2acd = 0;
-        state.diag.ctrlWritable = false;
+        state.ftmsDevice = dev; state.ftmsDataReceived = false; state.diag.pkt2acd = 0; state.diag.ctrlWritable = false;
         dev.addEventListener('gattserverdisconnected', () => {
-          state.ftmsConnected = false; state.ftmsControlChar = null; state.ftmsServer = null; state.ftmsDataReceived = false; state.speed = 0;
-          state.diag.ctrlWritable = false;
+          state.ftmsConnected = false; state.ftmsControlChar = null; state.ftmsServer = null; state.ftmsDataReceived = false; state.speed = 0; state.diag.ctrlWritable = false;
           setBleButtonState('btnFtms', false, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
           document.getElementById('pillFtms').textContent = 'FS-DD8C74: bontva'; document.getElementById('pillFtms').classList.remove('ok');
-          document.getElementById('gattStatus').textContent = '0x2AD9: bontva · 0x2ACD: bontva';
-          updateLiveMetrics();
-          logSvc('FTMS bontva.');
+          document.getElementById('gattStatus').textContent = '0x2AD9: bontva · 0x2ACD: bontva'; updateLiveMetrics(); logSvc('FTMS bontva.');
         });
-        const srv = await dev.gatt.connect();
-        state.ftmsServer = srv;
+        const srv = await dev.gatt.connect(); state.ftmsServer = srv;
         const ftmsSvc = await srv.getPrimaryService(0x1826);
-        try {
-          state.ftmsControlChar = await ftmsSvc.getCharacteristic(0x2ad9);
-          state.diag.ctrlWritable = true;
-        } catch (_) {
-          state.ftmsControlChar = null;
-          state.diag.ctrlWritable = false;
-          logSvc('0x2AD9 nem található a padon.');
-        }
+        try { state.ftmsControlChar = await ftmsSvc.getCharacteristic(0x2ad9); state.diag.ctrlWritable = true; } catch (_) { state.ftmsControlChar = null; state.diag.ctrlWritable = false; }
         try {
           const dataCh = await ftmsSvc.getCharacteristic(0x2acd);
           await dataCh.startNotifications();
           dataCh.addEventListener('characteristicvaluechanged', ev => {
-            const parsed = parseFtmsTreadmillData(ev.target.value);
-            if (!parsed) return;
-            state.diag.pkt2acd += 1;
-            state.diag.lastHex = dvToHex(ev.target.value);
-            state.ftmsDataReceived = true;
+            const parsed = parseFtmsTreadmillData(ev.target.value); if (!parsed) return;
+            state.diag.pkt2acd += 1; state.diag.lastHex = dvToHex(ev.target.value); state.ftmsDataReceived = true;
             if (typeof parsed.speedKmh === 'number') state.speed = parsed.speedKmh;
             if (typeof parsed.totalDistKm === 'number' && parsed.totalDistKm > 0) state.distanceKm = parsed.totalDistKm;
             if (typeof parsed.kcal === 'number' && parsed.kcal > 0) state.kcal = parsed.kcal;
@@ -1097,48 +1108,46 @@
             updateLiveMetrics();
           });
           document.getElementById('gattStatus').textContent = `0x2AD9: ${state.diag.ctrlWritable ? 'kész' : 'hiányzik'} · 0x2ACD: aktív`;
-          logSvc('0x2ACD értesítés aktív.');
-        } catch (e) {
-          document.getElementById('gattStatus').textContent = '0x2ACD hiba: ' + e.message;
-          logSvc('0x2ACD hiba: ' + e.message);
-        }
-        state.ftmsConnected = true;
-        setBleButtonState('btnFtms', true, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
-        document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK'; document.getElementById('pillFtms').classList.add('ok');
-        updateLiveMetrics();
+        } catch (e) { document.getElementById('gattStatus').textContent = '0x2ACD hiba: ' + e.message; }
+        state.ftmsConnected = true; setBleButtonState('btnFtms', true, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
+        document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK'; document.getElementById('pillFtms').classList.add('ok'); updateLiveMetrics();
       } catch (e) { logSvc('FTMS hiba: ' + e.message); }
     };
 
     document.getElementById('btnHr').onclick = async () => {
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
-        state.hrDevice = dev;
-        state.diag.pkt2a37 = 0;
+        state.hrDevice = dev; state.diag.pkt2a37 = 0;
         dev.addEventListener('gattserverdisconnected', () => { state.hrConnected = false; state.bpm = null; setBleButtonState('btnHr', false, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)'); document.getElementById('pillHr').textContent = 'Forerunner: bontva'; document.getElementById('pillHr').classList.remove('ok'); renderHrZones(null, state.maxHr); });
         const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService(0x180d); const ch = await svc.getCharacteristic(0x2a37);
         await ch.startNotifications();
-        ch.addEventListener('characteristicvaluechanged', ev => {
-          const flags = ev.target.value.getUint8(0);
-          state.diag.pkt2a37 += 1;
-          renderHrZones((flags & 1) ? ev.target.value.getUint16(1, true) : ev.target.value.getUint8(1), state.maxHr);
-          updateDiagUi();
-        });
+        ch.addEventListener('characteristicvaluechanged', ev => { const flags = ev.target.value.getUint8(0); state.diag.pkt2a37 += 1; renderHrZones((flags & 1) ? ev.target.value.getUint16(1, true) : ev.target.value.getUint8(1), state.maxHr); updateDiagUi(); });
         state.hrConnected = true; setBleButtonState('btnHr', true, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
         document.getElementById('pillHr').textContent = 'Forerunner: OK'; document.getElementById('pillHr').classList.add('ok');
-        logSvc('0x2A37 HR értesítés aktív.');
       } catch (e) { logSvc('HR hiba: ' + e.message); }
     };
 
     async function saveCurrent(label = 'Élő futás', isSim = false) {
-      const durationSec = state.elapsedSec;
-      const distanceKm = state.distanceKm;
-      const avgSpeed = durationSec > 0 ? Number(((distanceKm / durationSec) * 3600).toFixed(2)) : 0;
-      const avgHr = state.hrSamples.length ? Math.round(state.hrSamples.reduce((a, b) => a + b, 0) / state.hrSamples.length) : 0;
-      await saveRun({ timestamp: Date.now(), date: new Date().toLocaleString('hu-HU'), label, isSim, distanceKm, durationSec, avgSpeed, avgPace: formatPace(avgSpeed), avgHr, maxHr: state.maxHrSeen || avgHr || 0, kcal: Math.round(state.kcal), zoneSec: { ...state.zoneSec }, blocks: state.blocks, devices: { ftms: state.ftmsDevice?.name || 'FS-DD8C74', hr: state.hrDevice?.name || 'Forerunner' }, samples: state.samples });
-      logSvc(`Mentve: ${label} (${distanceKm.toFixed(2)} km, ${formatMMSS(durationSec)})`);
-      renderLogs();
+      if (state.saving) return;
+      const hash = `${label}|${isSim}|${state.elapsedSec}|${state.distanceKm.toFixed(2)}|${Math.round(state.kcal)}`;
+      if (hash === state.lastSaveHash && (Date.now() - state.lastSaveAt) < 10000) {
+        logSvc('Duplikált mentés kihagyva.');
+        return;
+      }
+      state.saving = true;
+      try {
+        const durationSec = state.elapsedSec;
+        const distanceKm = state.distanceKm;
+        const avgSpeed = durationSec > 0 ? Number(((distanceKm / durationSec) * 3600).toFixed(2)) : 0;
+        const avgHr = state.hrSamples.length ? Math.round(state.hrSamples.reduce((a, b) => a + b, 0) / state.hrSamples.length) : 0;
+        await saveRun({ timestamp: Date.now(), date: new Date().toLocaleString('hu-HU'), label, isSim, distanceKm, durationSec, avgSpeed, avgPace: formatPace(avgSpeed), avgHr, maxHr: state.maxHrSeen || avgHr || 0, kcal: Math.round(state.kcal), zoneSec: { ...state.zoneSec }, blocks: state.blocks, devices: { ftms: state.ftmsDevice?.name || 'FS-DD8C74', hr: state.hrDevice?.name || 'Forerunner' }, samples: state.samples });
+        state.lastSaveHash = hash; state.lastSaveAt = Date.now();
+        logSvc(`Mentve: ${label} (${distanceKm.toFixed(2)} km, ${formatMMSS(durationSec)})`);
+        await renderLogs();
+      } finally {
+        state.saving = false;
+      }
     }
-    document.getElementById('btnSave').onclick = () => saveCurrent(state.simActive ? 'Szimulált élő futás' : 'Élő futás', state.simActive);
     document.getElementById('btnSimSample').onclick = () => saveCurrent('Szimulált minta', true);
 
     function downloadFile(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); }
