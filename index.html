@@ -239,7 +239,8 @@
           <button class="green" id="btnSaveHealth">Mentés</button>
           <button class="mini-btn" id="btnExportHealth">JSON export</button>
           <label class="mini-btn" style="cursor:pointer;">Reggeli JSON import <input id="inHealthFile" type="file" accept="application/json" style="display:none;"></label>
-        </div>
+        <button class="mini-btn" id="btnGarminSync" type="button">Garmin Sync</button>
+</div>
       </div>
     </section>
 
@@ -715,5 +716,105 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>
 <script src="./runlink-sync.js" defer></script>
+<script>
+(() => {
+  const WORKER_URL = "https://runlink-garmin.jakus-istvan.workers.dev";
+  const SYNC_KEY = ""; // Ha állítottál be SYNC_KEY titkot a Workerben, ide írd be
+
+  function todayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "--" : d.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el && val != null && val !== "") el.textContent = String(val);
+  }
+
+  function setInput(id, val) {
+    const el = document.getElementById(id);
+    if (el && val != null) el.value = String(val);
+  }
+
+  function saveToProfile(patch) {
+    try {
+      const user = (typeof activeUser === "string" && activeUser) || sessionStorage.getItem(SESSION_USER_KEY);
+      if (!user) return;
+      const key = uKey(user);
+      const raw = JSON.parse(localStorage.getItem(key) || "{}");
+      raw.health = { ...(raw.health || {}), ...patch };
+      localStorage.setItem(key, JSON.stringify(raw));
+      if (typeof state === "object" && state && state.health) Object.assign(state.health, patch);
+    } catch {}
+  }
+
+  function applyPayload(payload) {
+    if (!payload || !payload.health) return;
+    const h = payload.health;
+    const updatedAt = fmtTime(payload.fetchedAt);
+    const patch = { source: payload.source || "Garmin API", updatedAt };
+    if (h.restingHr != null) patch.restingHr = h.restingHr;
+    if (h.steps != null) patch.steps = h.steps;
+    if (h.stress != null) patch.stress = h.stress;
+    if (h.bodyBattery != null) patch.bodyBattery = h.bodyBattery;
+    if (h.spo2 != null) patch.spo2 = h.spo2;
+    if (h.activeMinutes != null) patch.activeMin = h.activeMinutes;
+
+    saveToProfile(patch);
+    setText("hRestingHr", patch.restingHr);
+    setText("hSteps", patch.steps != null ? Number(patch.steps).toLocaleString("hu-HU") : null);
+    setText("hStress", patch.stress);
+    setText("hBodyBattery", patch.bodyBattery);
+    setText("hSpo2", patch.spo2);
+    setText("hActiveMin", patch.activeMin);
+    setText("hUpdated", updatedAt);
+
+    setInput("inRestingHr", patch.restingHr);
+    setInput("inSteps", patch.steps);
+    setInput("inStress", patch.stress);
+    setInput("inBodyBattery", patch.bodyBattery);
+    setInput("inSpo2", patch.spo2);
+    setInput("inActiveMin", patch.activeMin);
+
+    const pill = document.getElementById("healthSourcePill");
+    if (pill) pill.textContent = `Forrás: ${patch.source}`;
+  }
+
+  async function syncGarminHealth(date = todayIso()) {
+    const btn = document.getElementById("btnGarminSync");
+    const prev = btn ? btn.textContent : "Garmin Sync";
+    if (btn) { btn.disabled = true; btn.textContent = "Töltés..."; }
+    try {
+      const headers = { Accept: "application/json" };
+      if (SYNC_KEY) headers["X-Sync-Key"] = SYNC_KEY;
+      const user = (typeof activeUser === "string" && activeUser) || sessionStorage.getItem(SESSION_USER_KEY) || "default";
+      const res = await fetch(`${WORKER_URL}/?date=${encodeURIComponent(date)}&user=${encodeURIComponent(user)}`, { headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || data.ok !== true) throw new Error(data?.error || "Érvénytelen válasz");
+      applyPayload(data);
+      if (btn) btn.textContent = "Kész ✓";
+    } catch (e) {
+      alert("Garmin Sync hiba: " + e.message);
+      if (btn) btn.textContent = prev;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        setTimeout(() => { if (btn.textContent === "Kész ✓") btn.textContent = "Garmin Sync"; }, 2500);
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const btn = document.getElementById("btnGarminSync");
+    if (btn) btn.addEventListener("click", () => syncGarminHealth());
+  });
+})();
+</script>
 </body>
 </html>
