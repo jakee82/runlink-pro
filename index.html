@@ -221,7 +221,7 @@
           <button class="mini-btn danger" id="btnResetSessionNow">Nullázás</button>
         </div>
         <div class="row">
-          <label class="muted"><input type="checkbox" id="autoSpeedOnBlock" /> Blokkváltáskor automatikus 0x2AD9 SetSpeed</label>
+          <label class="muted"><input type="checkbox" id="autoSpeedOnBlock" checked /> Blokkváltáskor automatikus 0x2AD9 SetSpeed</label>
           <label class="muted"><input type="checkbox" id="allowFallbackSpeed" checked /> Ha 0x2ACD üres, terv-km/h jelzés</label>
         </div>
         <div class="muted" id="diagRawHex">Utolsó 0x2ACD HEX: -- · 0x2AD9 válasz: --</div>
@@ -377,10 +377,34 @@
       state.samples.push({ t: state.elapsedSec, speed: stepSpeed, hr: hrVal || null, zone: zoneKey });
     }
 
-    document.getElementById('btnStart').onclick = async () => {
-      if (state.ftmsConnected && !state.simActive) await sendFtmsCommand(0x07); if (state.running) return;
-      state.running = true; requestWakeLock(); document.getElementById('pillState').textContent = state.simActive ? 'Szimuláció' : 'Fut'; document.getElementById('pillState').classList.add('ok');
-      tickTimer = setInterval(() => { if (!state.running || state.simActive) return; stepSessionSecond(); updateLiveMetrics(); }, 1000);
+    document.getElementById('btnStart').onclick = async (ev) => {
+      const btn = ev.currentTarget;
+      if (state.running) return;
+      btn.disabled = true;
+      try {
+        state.running = true; requestWakeLock();
+        document.getElementById('pillState').textContent = state.simActive ? 'Szimuláció' : 'Fut';
+        document.getElementById('pillState').classList.add('ok');
+        if (!tickTimer) {
+          tickTimer = setInterval(() => { if (!state.running || state.simActive) return; stepSessionSecond(); updateLiveMetrics(); }, 1000);
+        }
+        if (state.ftmsConnected && !state.simActive) {
+          const started = await sendFtmsCommand(0x07);
+          if (started && document.getElementById('autoSpeedOnBlock')?.checked) {
+            const firstBlk = state.blocks[state.blockIdx] || state.blocks[0];
+            if (firstBlk && typeof firstBlk.speed === 'number') {
+              logSvc(`Indítás: 4.5s csipogás-várás az 1. blokk (${firstBlk.speed.toFixed(1)} km/h) előtt...`);
+              await sleep(4500);
+              if (state.running && state.ftmsConnected && !state.simActive) {
+                await sendTargetSpeedKmh(firstBlk.speed);
+              }
+            }
+          }
+        }
+        updateLiveMetrics();
+      } finally {
+        btn.disabled = false;
+      }
     };
     document.getElementById('btnStop').onclick = async () => {
       if (state.ftmsConnected && !state.simActive) await sendFtmsCommand(0x08, [0x01]);
