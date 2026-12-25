@@ -268,7 +268,7 @@
 
     <section class="view" id="view-service">
       <div class="card">
-        <strong>BLE / GATT diagnosztika és sebesség-teszt</strong>
+        <strong>Egygombos FTMS-teszt és diagnosztika</strong>
         <div class="grid-4">
           <div class="kpi"><div class="val" id="diag0x2acdCount">0</div><div class="lbl">0x2ACD csomag</div></div>
           <div class="kpi"><div class="val" id="diag0x2a37Count">0</div><div class="lbl">0x2A37 HR csomag</div></div>
@@ -276,19 +276,16 @@
           <div class="kpi"><div class="val" id="diagLastSpeed">0.0</div><div class="lbl">Utolsó km/h</div></div>
         </div>
         <div class="row">
-          <button class="mini-btn" id="btnScanGatt">GATT scan</button>
-          <button class="mini-btn" id="btnReadExtra">2ad3 / 2ada olvasás</button>
-          <button class="mini-btn" id="btnTestReqCtrl">0x2AD9 ReqCtrl (0x00)</button>
-          <button class="mini-btn green" id="btnTestStart">0x2AD9 Start (0x07)</button>
-          <button class="mini-btn orange" id="btnTestStop">0x2AD9 Stop (0x08)</button>
+          <input id="testSpeedInput" type="number" step="0.5" min="0.5" max="18" value="3.0" style="width:92px;" />
+          <button class="green" id="btnAllInOneTest">Teljes FTMS-teszt (ReqCtrl → Start → SetSpeed + 2ad3/2ada)</button>
+          <button class="orange" id="btnTestStop">Stop (0x08)</button>
           <button class="mini-btn danger" id="btnResetSessionNow">Nullázás</button>
         </div>
         <div class="row">
-          <input id="testSpeedInput" type="number" step="0.5" min="0.5" max="18" value="3.0" style="width:92px;" />
-          <button class="mini-btn" id="btnTestSetSpeed">0x2AD9 SetSpeed (0x02)</button>
-          <label class="muted"><input type="checkbox" id="allowFallbackSpeed" /> Ha 0x2ACD üres, terv-km/h jelzés</label>
+          <label class="muted"><input type="checkbox" id="autoSpeedOnBlock" checked /> Blokkváltáskor automatikus 0x2AD9 SetSpeed</label>
+          <label class="muted"><input type="checkbox" id="allowFallbackSpeed" checked /> Ha 0x2ACD üres, terv-km/h jelzés</label>
         </div>
-        <div class="muted" id="diagRawHex">Utolsó 0x2ACD HEX: -- · Utolsó 0x2AD9 válasz: --</div>
+        <div class="muted" id="diagRawHex">Utolsó 0x2ACD HEX: -- · 0x2AD9 válasz: --</div>
       </div>
 
       <div class="card">
@@ -349,6 +346,7 @@
     };
     let tickTimer = null, liveSimTimer = null, logRange = 'day', logMode = 'all', cachedRuns = [], selectedRunIdx = 0;
 
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
     function logSvc(msg) { const el = document.getElementById('serviceLog'); el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + el.textContent; }
     function dvToHex(dv) { const out = []; for (let i = 0; i < dv.byteLength; i++) out.push(dv.getUint8(i).toString(16).padStart(2, '0')); return out.join(' ').toUpperCase(); }
     function formatPace(s) { if (!s || s <= 0.1) return '--:--'; const sec = Math.round(3600 / s); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
@@ -391,6 +389,14 @@
         logSvc(`FTMS 0x2AD9 hiba: ${e.message}`);
         return false;
       }
+    }
+
+    async function sendTargetSpeedKmh(kmh) {
+      const clamped = Math.max(0.5, Math.min(18, Number(kmh) || 3.0));
+      const raw = Math.round(clamped * 100);
+      state.speed = clamped;
+      updateDiagUi();
+      return sendFtmsCommand(0x02, [raw & 0xff, (raw >> 8) & 0xff]);
     }
 
     function parseFtmsTreadmillData(dv) {
@@ -491,8 +497,14 @@
       if (activeBlk) {
         const blkSec = Math.max(60, (Number(activeBlk.min) || 1) * 60);
         if (state.blockElapsedSec >= blkSec) {
-          if (state.blockIdx < state.blocks.length - 1) { state.blockIdx += 1; state.blockElapsedSec = 0; logSvc(`Következő blokk: ${state.blocks[state.blockIdx].name}`); }
-          else state.blockElapsedSec = blkSec;
+          if (state.blockIdx < state.blocks.length - 1) {
+            state.blockIdx += 1; state.blockElapsedSec = 0;
+            const nextBlk = state.blocks[state.blockIdx];
+            logSvc(`Következő blokk: ${nextBlk.name} (${nextBlk.speed} km/h)`);
+            if (state.ftmsConnected && !state.simActive && document.getElementById('autoSpeedOnBlock')?.checked) {
+              sendTargetSpeedKmh(nextBlk.speed);
+            }
+          } else state.blockElapsedSec = blkSec;
         }
       }
       state.samples.push({ t: state.elapsedSec, speed: stepSpeed, hr: hrVal || null, zone: zoneKey });
@@ -542,26 +554,26 @@
     document.getElementById('btnLiveSimStop').onclick = () => document.getElementById('btnStop').click();
     document.getElementById('btnResetSessionNow').onclick = () => resetSessionCounters('kézi szerviz');
     document.getElementById('btnClearSvcLog').onclick = () => { document.getElementById('serviceLog').textContent = 'Napló törölve.'; };
-    document.getElementById('btnTestReqCtrl').onclick = () => sendFtmsCommand(0x00);
-    document.getElementById('btnTestStart').onclick = () => sendFtmsCommand(0x07);
     document.getElementById('btnTestStop').onclick = () => sendFtmsCommand(0x08, [0x01]);
-    document.getElementById('btnTestSetSpeed').onclick = async () => {
-      const kmh = Math.max(0.5, Math.min(18, Number(document.getElementById('testSpeedInput').value) || 3.0));
-      const raw = Math.round(kmh * 100);
-      await sendFtmsCommand(0x02, [raw & 0xff, (raw >> 8) & 0xff]);
-    };
 
-    document.getElementById('btnScanGatt').onclick = async () => {
-      if (!state.ftmsServer?.connected) { logSvc('GATT scan: előbb csatlakozz.'); return; }
-      const svcs = await state.ftmsServer.getPrimaryServices();
-      for (const s of svcs) { const chs = await s.getCharacteristics(); logSvc(`SVC ${s.uuid.slice(4,8)} -> ${chs.map(c => `${c.uuid.slice(4,8)}[${c.properties.notify?'N':''}${c.properties.indicate?'I':''}${c.properties.read?'R':''}${c.properties.write?'W':''}]`).join(',')}`); }
-    };
-    document.getElementById('btnReadExtra').onclick = async () => {
-      if (!state.ftmsSvc) { logSvc('Nincs FTMS service.'); return; }
-      for (const uuid of [0x2ad3, 0x2ada]) {
-        try { const ch = await state.ftmsSvc.getCharacteristic(uuid); const v = await ch.readValue(); logSvc(`READ 0x${uuid.toString(16)}: ${dvToHex(v)}`); }
-        catch (e) { logSvc(`READ 0x${uuid.toString(16)} hiba: ${e.message}`); }
-      }
+    document.getElementById('btnAllInOneTest').onclick = async (ev) => {
+      const btn = ev.currentTarget;
+      if (!state.ftmsConnected || !state.ftmsControlChar) { logSvc('Egygombos teszt: előbb csatlakozz a Futópad gombra.'); return; }
+      btn.disabled = true;
+      try {
+        const kmh = Math.max(0.5, Math.min(18, Number(document.getElementById('testSpeedInput').value) || 3.0));
+        logSvc(`=== Egygombos FTMS-teszt (${kmh.toFixed(1)} km/h) ===`);
+        await sendFtmsCommand(0x00); await sleep(220);
+        await sendFtmsCommand(0x07); await sleep(350);
+        await sendTargetSpeedKmh(kmh); await sleep(250);
+        if (state.ftmsSvc) {
+          for (const uuid of [0x2ad3, 0x2ada]) {
+            try { const ch = await state.ftmsSvc.getCharacteristic(uuid); const v = await ch.readValue(); logSvc(`READ 0x${uuid.toString(16)}: ${dvToHex(v)}`); }
+            catch (e) { logSvc(`READ 0x${uuid.toString(16)} hiba: ${e.message}`); }
+          }
+        }
+        updateLiveMetrics();
+      } finally { btn.disabled = false; }
     };
 
     document.getElementById('btnFtms').onclick = async () => {
