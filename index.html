@@ -179,7 +179,7 @@
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .muted { color: var(--muted); font-size: 12px; line-height: 1.35; }
     canvas { width: 100%; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; }
-    pre { margin: 0; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 12px; max-height: 170px; overflow: auto; }
+    pre { margin: 0; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 
     .nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
@@ -264,7 +264,7 @@
       </div>
 
       <div class="grid-3">
-        <div class="kpi"><div class="val" id="kpiSpeed">0.0</div><div class="lbl" id="lblSpeedSource">km/h (terv)</div></div>
+        <div class="kpi"><div class="val" id="kpiSpeed">0.0</div><div class="lbl" id="lblSpeedSource">km/h (kész)</div></div>
         <div class="kpi"><div class="val" id="kpiPace">--:--</div><div class="lbl">Tempó (/km)</div></div>
         <div class="kpi"><div class="val" id="kpiMaxHr">--</div><div class="lbl">Max HR</div></div>
       </div>
@@ -285,7 +285,7 @@
           <span class="muted" id="zoneTimeSummary">Zónaidő: Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</span>
           <span class="muted">Terv vége: <b id="kpiEta">--:--</b></span>
         </div>
-        <div class="muted" id="gattStatus">0x2AD9: vár · 0x2ACD bontás: várakozás</div>
+        <div class="muted" id="gattStatus">0x2AD9: vár · 0x2ACD: vár</div>
       </div>
     </section>
 
@@ -384,6 +384,24 @@
 
     <section class="view" id="view-service">
       <div class="card">
+        <strong>BLE / GATT diagnosztika (FS-DD8C74 &amp; Forerunner)</strong>
+        <div class="grid-4">
+          <div class="kpi"><div class="val" id="diag0x2acdCount">0</div><div class="lbl">0x2ACD csomag</div></div>
+          <div class="kpi"><div class="val" id="diag0x2a37Count">0</div><div class="lbl">0x2A37 HR csomag</div></div>
+          <div class="kpi"><div class="val" id="diagCtrlStatus">--</div><div class="lbl">0x2AD9 írható</div></div>
+          <div class="kpi"><div class="val" id="diagLastSpeed">0.0</div><div class="lbl">Utolsó km/h</div></div>
+        </div>
+        <div class="row">
+          <button class="mini-btn" id="btnScanGatt">GATT szolgáltatások listázása</button>
+          <button class="mini-btn" id="btnTestReqCtrl">0x2AD9 ReqCtrl (0x00)</button>
+          <button class="mini-btn green" id="btnTestStart">0x2AD9 Start (0x07)</button>
+          <button class="mini-btn orange" id="btnTestStop">0x2AD9 Stop (0x08)</button>
+          <button class="mini-btn danger" id="btnResetSessionNow">Élő számlálók nullázása</button>
+        </div>
+        <div class="muted" id="diagRawHex">Utolsó 0x2ACD HEX: --</div>
+      </div>
+
+      <div class="card">
         <strong>Belső élő szimulátor és edzéstervező</strong>
         <div class="row">
           <select id="simPresetSelect" style="flex:1;min-width:170px;">
@@ -415,6 +433,7 @@
         <div id="simBlockList"></div>
         <div class="row">
           <a href="./sim.html" style="color:#7dd3fc;">Szimulátor (sim.html) megnyitása →</a>
+          <button class="mini-btn" id="btnClearSvcLog">Log törlése</button>
         </div>
         <pre id="serviceLog">Készenlét.</pre>
       </div>
@@ -472,7 +491,8 @@
       activePlanId: 'default-base',
       editingBlockIdx: null,
       blockIdx: 0, blockElapsedSec: 0,
-      ftmsDevice: null, hrDevice: null, ftmsControlChar: null, wakeLock: null
+      ftmsDevice: null, hrDevice: null, ftmsServer: null, ftmsControlChar: null, wakeLock: null,
+      diag: { pkt2acd: 0, pkt2a37: 0, ctrlWritable: false, lastHex: '--' }
     };
 
     let tickTimer = null, liveSimTimer = null, logRange = 'day', logMode = 'all', cachedRuns = [], selectedRunIdx = 0;
@@ -481,6 +501,42 @@
       const el = document.getElementById('serviceLog');
       el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + el.textContent;
     }
+    function updateDiagUi() {
+      document.getElementById('diag0x2acdCount').textContent = state.diag.pkt2acd;
+      document.getElementById('diag0x2a37Count').textContent = state.diag.pkt2a37;
+      document.getElementById('diagCtrlStatus').textContent = state.diag.ctrlWritable ? 'IGEN' : 'NEM';
+      document.getElementById('diagLastSpeed').textContent = (state.speed || 0).toFixed(1);
+      document.getElementById('diagRawHex').textContent = `Utolsó 0x2ACD HEX: ${state.diag.lastHex}`;
+    }
+    function resetSessionCounters(reason = '') {
+      state.running = false;
+      state.simActive = false;
+      clearInterval(tickTimer); clearInterval(liveSimTimer);
+      tickTimer = null; liveSimTimer = null;
+      releaseWakeLock();
+
+      state.elapsedSec = 0;
+      state.distanceKm = 0;
+      state.kcal = 0;
+      state.hrSamples = [];
+      state.maxHrSeen = 0;
+      state.zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 };
+      state.samples = [];
+      state.blockIdx = 0;
+      state.blockElapsedSec = 0;
+      state.ftmsDataReceived = false;
+      if (!state.ftmsConnected) state.speed = 0;
+
+      const pill = document.getElementById('pillState');
+      pill.textContent = 'Készenlét';
+      pill.classList.remove('ok');
+
+      renderHrZones(state.bpm, state.maxHr);
+      updateLiveMetrics();
+      updateDiagUi();
+      if (reason) logSvc(`Számlálók nullázva (${reason}).`);
+    }
+
     function setBleButtonState(id, connected, labelConnected, labelDisconnected) {
       const btn = document.getElementById(id);
       btn.classList.toggle('connected', connected);
@@ -516,20 +572,29 @@
     async function sendFtmsCommand(opCode, extraBytes = []) {
       if (!state.ftmsConnected || !state.ftmsControlChar) {
         document.getElementById('gattStatus').textContent = '0x2AD9: nincs csatlakoztatott vezérlő';
+        logSvc('0x2AD9 parancs kihagyva: nincs vezérlő karakterisztika.');
         return false;
       }
       try {
-        await state.ftmsControlChar.writeValue(new Uint8Array([0x00]));
+        if (opCode !== 0x00) {
+          await state.ftmsControlChar.writeValue(new Uint8Array([0x00]));
+        }
         await state.ftmsControlChar.writeValue(new Uint8Array([opCode, ...extraBytes]));
-        const label = opCode === 0x07 ? 'Indítás elküldve' : (opCode === 0x08 ? 'Megállítás elküldve' : `Parancs 0x${opCode.toString(16)}`);
-        document.getElementById('gattStatus').textContent = `0x2AD9: ${label} · 0x2ACD: ${state.ftmsDataReceived ? 'élő' : 'vár'}`;
-        logSvc(`FTMS 0x2AD9: ${label}`);
+        const label = opCode === 0x00 ? 'ReqCtrl (0x00)' : (opCode === 0x07 ? 'Start (0x07)' : (opCode === 0x08 ? 'Stop (0x08)' : `0x${opCode.toString(16)}`));
+        document.getElementById('gattStatus').textContent = `0x2AD9: ${label} OK · 0x2ACD: ${state.ftmsDataReceived ? 'élő (' + state.diag.pkt2acd + ')' : 'vár'}`;
+        logSvc(`FTMS 0x2AD9 OK: ${label}`);
         return true;
       } catch (e) {
         document.getElementById('gattStatus').textContent = `0x2AD9 hiba: ${e.message}`;
         logSvc(`FTMS 0x2AD9 hiba: ${e.message}`);
         return false;
       }
+    }
+
+    function dvToHex(dv) {
+      const parts = [];
+      for (let i = 0; i < dv.byteLength; i++) parts.push(dv.getUint8(i).toString(16).padStart(2, '0'));
+      return parts.join(' ').toUpperCase();
     }
 
     function parseFtmsTreadmillData(dv) {
@@ -542,7 +607,7 @@
         speedKmh = dv.getUint16(offset, true) * 0.01;
         offset += 2;
       }
-      if (flags & 0x0002) offset += 2; // Average Speed
+      if (flags & 0x0002) offset += 2;
       let totalDistKm = null;
       if (flags & 0x0004) {
         if (offset + 3 <= dv.byteLength) {
@@ -551,15 +616,15 @@
         }
         offset += 3;
       }
-      if (flags & 0x0008) offset += 4; // Inclination + Ramp Angle
-      if (flags & 0x0010) offset += 4; // Elevation Gain
-      if (flags & 0x0020) offset += 3; // Instantaneous Pace + Average Pace
+      if (flags & 0x0008) offset += 4;
+      if (flags & 0x0010) offset += 4;
+      if (flags & 0x0020) offset += 3;
       let kcal = null;
       if (flags & 0x0040) {
         if (offset + 2 <= dv.byteLength) kcal = dv.getUint16(offset, true);
         offset += 5;
       }
-      return { speedKmh, totalDistKm, kcal };
+      return { flags, speedKmh, totalDistKm, kcal };
     }
 
     document.querySelectorAll('.nav button').forEach(btn => {
@@ -569,6 +634,7 @@
         btn.classList.add('active');
         document.getElementById('view-' + btn.dataset.view).classList.add('active');
         if (btn.dataset.view === 'log') renderLogs();
+        if (btn.dataset.view === 'service') updateDiagUi();
       });
     });
 
@@ -644,6 +710,7 @@
       const z = state.zoneSec;
       document.getElementById('zoneTimeSummary').textContent = `Zónaidő: Z1 ${z.Z1}s · Z2 ${z.Z2}s · Z3 ${z.Z3}s · Z4 ${z.Z4}s · Z5 ${z.Z5}s`;
       renderPlanColumns();
+      updateDiagUi();
     }
 
     function stepSessionSecond(forcedSpeed = null, forcedHr = null) {
@@ -674,9 +741,7 @@
     }
 
     document.getElementById('btnStart').onclick = async () => {
-      if (state.ftmsConnected && !state.simActive) {
-        await sendFtmsCommand(0x07);
-      }
+      if (state.ftmsConnected && !state.simActive) await sendFtmsCommand(0x07);
       if (state.running) return;
       state.running = true; requestWakeLock();
       const pill = document.getElementById('pillState'); pill.textContent = state.simActive ? 'Szimuláció' : 'Fut'; pill.classList.add('ok');
@@ -684,9 +749,7 @@
     };
 
     document.getElementById('btnStop').onclick = async () => {
-      if (state.ftmsConnected && !state.simActive) {
-        await sendFtmsCommand(0x08, [0x01]);
-      }
+      if (state.ftmsConnected && !state.simActive) await sendFtmsCommand(0x08, [0x01]);
       state.running = false; state.simActive = false;
       clearInterval(tickTimer); clearInterval(liveSimTimer); tickTimer = null; liveSimTimer = null; releaseWakeLock();
       const pill = document.getElementById('pillState'); pill.textContent = 'Megállítva'; pill.classList.remove('ok');
@@ -720,10 +783,11 @@
     window.loadSavedPlan = id => {
       const found = state.savedPlans.find(p => p.id === id);
       if (!found) return;
-      state.activePlanId = found.id; state.blocks = found.blocks.map(b => ({ ...b }));
-      state.blockIdx = 0; state.blockElapsedSec = 0;
+      state.activePlanId = found.id;
+      state.blocks = found.blocks.map(b => ({ ...b }));
       document.getElementById('planNameInput').value = found.name;
       renderBlocks();
+      resetSessionCounters('terv: ' + found.name);
     };
     window.renameSavedPlan = id => {
       const found = state.savedPlans.find(p => p.id === id);
@@ -802,18 +866,24 @@
       state.blocks.push({ name: document.getElementById('simBlockName').value.trim() || 'Egyedi blokk', min: Math.max(1, Number(document.getElementById('simBlockMin').value) || 5), speed: Math.max(1, Number(document.getElementById('simBlockSpeed').value) || 10), zone: document.getElementById('simBlockZone').value });
       renderBlocks();
     };
-    document.getElementById('btnSimResetPlan').onclick = () => { state.blocks = PRESETS.base.map(b => ({ ...b })); state.blockIdx = 0; state.blockElapsedSec = 0; renderBlocks(); };
-    document.getElementById('btnLoadPreset').onclick = () => { state.blocks = (PRESETS[document.getElementById('simPresetSelect').value] || PRESETS.base).map(b => ({ ...b })); state.blockIdx = 0; state.blockElapsedSec = 0; renderBlocks(); };
+    document.getElementById('btnSimResetPlan').onclick = () => { state.blocks = PRESETS.base.map(b => ({ ...b })); renderBlocks(); resetSessionCounters('alap terv'); };
+    document.getElementById('btnLoadPreset').onclick = () => {
+      const key = document.getElementById('simPresetSelect').value;
+      state.blocks = (PRESETS[key] || PRESETS.base).map(b => ({ ...b }));
+      renderBlocks();
+      resetSessionCounters('sablon: ' + key);
+    };
 
     function startLivePageSim() {
       if (liveSimTimer) return;
+      resetSessionCounters('szimuláció indítás');
       const mult = Number(document.getElementById('liveSimSpeed')?.value || 5);
       state.simActive = true; state.running = true; state.ftmsDataReceived = false; requestWakeLock();
       const pill = document.getElementById('pillState'); pill.textContent = `Szim ${mult}x`; pill.classList.add('ok');
       setBleButtonState('btnFtms', true, 'Futópad (szimulált)', 'Futópad (nincs csatlakozva)');
       setBleButtonState('btnHr', true, 'Pulzus (szimulált)', 'Pulzus (nincs csatlakozva)');
       document.getElementById('pillFtms').textContent = 'FS-DD8C74: SIM'; document.getElementById('pillHr').textContent = 'Forerunner: SIM';
-      document.getElementById('gattStatus').textContent = '0x2AD9: szimulált · 0x2ACD bontás: aktív';
+      document.getElementById('gattStatus').textContent = '0x2AD9: szimulált · 0x2ACD: SIM';
       let step = 0;
       liveSimTimer = setInterval(() => {
         for (let i = 0; i < mult; i++) {
@@ -827,6 +897,28 @@
     }
     document.getElementById('btnLiveSimStart').onclick = startLivePageSim;
     document.getElementById('btnLiveSimStop').onclick = () => document.getElementById('btnStop').click();
+    document.getElementById('btnResetSessionNow').onclick = () => resetSessionCounters('kézi szerviz');
+    document.getElementById('btnClearSvcLog').onclick = () => { document.getElementById('serviceLog').textContent = 'Napló törölve.'; };
+    document.getElementById('btnTestReqCtrl').onclick = () => sendFtmsCommand(0x00);
+    document.getElementById('btnTestStart').onclick = () => sendFtmsCommand(0x07);
+    document.getElementById('btnTestStop').onclick = () => sendFtmsCommand(0x08, [0x01]);
+
+    document.getElementById('btnScanGatt').onclick = async () => {
+      if (!state.ftmsServer || !state.ftmsServer.connected) {
+        logSvc('GATT scan: előbb csatlakozz a Futópad gombra.');
+        return;
+      }
+      try {
+        const svcs = await state.ftmsServer.getPrimaryServices();
+        logSvc(`GATT szolgáltatások (${svcs.length} db):`);
+        for (const s of svcs) {
+          const chs = await s.getCharacteristics();
+          const chList = chs.map(c => `${c.uuid.slice(4, 8)}[${c.properties.notify ? 'N' : ''}${c.properties.read ? 'R' : ''}${c.properties.write ? 'W' : ''}${c.properties.writeWithoutResponse ? 'w' : ''}]`).join(',');
+          logSvc(`  SVC ${s.uuid.slice(4, 8)} -> ${chList}`);
+        }
+      } catch (e) { logSvc('GATT scan hiba: ' + e.message); }
+    };
+
     document.getElementById('maxHrInput').onchange = e => { state.maxHr = Math.max(120, Number(e.target.value) || 185); renderHrZones(state.bpm, state.maxHr); };
     document.getElementById('targetZoneSelect').onchange = e => { state.targetZone = Number(e.target.value) || 2; renderHrZones(state.bpm, state.maxHr); };
     document.getElementById('autoZoneFollow').onchange = () => { renderPlanColumns(); renderHrZones(state.bpm, state.maxHr); };
@@ -965,19 +1057,29 @@
     document.getElementById('btnFtms').onclick = async () => {
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }] });
-        state.ftmsDevice = dev; state.ftmsDataReceived = false;
+        state.ftmsDevice = dev;
+        state.ftmsDataReceived = false;
+        state.diag.pkt2acd = 0;
+        state.diag.ctrlWritable = false;
         dev.addEventListener('gattserverdisconnected', () => {
-          state.ftmsConnected = false; state.ftmsControlChar = null; state.ftmsDataReceived = false; state.speed = 0;
+          state.ftmsConnected = false; state.ftmsControlChar = null; state.ftmsServer = null; state.ftmsDataReceived = false; state.speed = 0;
+          state.diag.ctrlWritable = false;
           setBleButtonState('btnFtms', false, 'Futópad (csatlakozva)', 'Futópad (nincs csatlakozva)');
           document.getElementById('pillFtms').textContent = 'FS-DD8C74: bontva'; document.getElementById('pillFtms').classList.remove('ok');
-          document.getElementById('gattStatus').textContent = '0x2AD9: bontva · 0x2ACD bontás: észlelve'; updateLiveMetrics();
+          document.getElementById('gattStatus').textContent = '0x2AD9: bontva · 0x2ACD: bontva';
+          updateLiveMetrics();
+          logSvc('FTMS bontva.');
         });
         const srv = await dev.gatt.connect();
+        state.ftmsServer = srv;
         const ftmsSvc = await srv.getPrimaryService(0x1826);
         try {
           state.ftmsControlChar = await ftmsSvc.getCharacteristic(0x2ad9);
+          state.diag.ctrlWritable = true;
         } catch (_) {
           state.ftmsControlChar = null;
+          state.diag.ctrlWritable = false;
+          logSvc('0x2AD9 nem található a padon.');
         }
         try {
           const dataCh = await ftmsSvc.getCharacteristic(0x2acd);
@@ -985,6 +1087,8 @@
           dataCh.addEventListener('characteristicvaluechanged', ev => {
             const parsed = parseFtmsTreadmillData(ev.target.value);
             if (!parsed) return;
+            state.diag.pkt2acd += 1;
+            state.diag.lastHex = dvToHex(ev.target.value);
             state.ftmsDataReceived = true;
             if (typeof parsed.speedKmh === 'number') state.speed = parsed.speedKmh;
             if (typeof parsed.totalDistKm === 'number' && parsed.totalDistKm > 0) state.distanceKm = parsed.totalDistKm;
@@ -992,8 +1096,8 @@
             state.samples.push({ t: state.elapsedSec, speed: state.speed, hr: state.bpm || null, zone: state.bpm ? `Z${getZoneIndex(state.bpm, state.maxHr) + 1}` : null });
             updateLiveMetrics();
           });
-          document.getElementById('gattStatus').textContent = '0x2AD9: kész · 0x2ACD értesítés aktív';
-          logSvc('0x2ACD Treadmill Data értesítés aktív.');
+          document.getElementById('gattStatus').textContent = `0x2AD9: ${state.diag.ctrlWritable ? 'kész' : 'hiányzik'} · 0x2ACD: aktív`;
+          logSvc('0x2ACD értesítés aktív.');
         } catch (e) {
           document.getElementById('gattStatus').textContent = '0x2ACD hiba: ' + e.message;
           logSvc('0x2ACD hiba: ' + e.message);
@@ -1009,12 +1113,19 @@
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] });
         state.hrDevice = dev;
+        state.diag.pkt2a37 = 0;
         dev.addEventListener('gattserverdisconnected', () => { state.hrConnected = false; state.bpm = null; setBleButtonState('btnHr', false, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)'); document.getElementById('pillHr').textContent = 'Forerunner: bontva'; document.getElementById('pillHr').classList.remove('ok'); renderHrZones(null, state.maxHr); });
         const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService(0x180d); const ch = await svc.getCharacteristic(0x2a37);
         await ch.startNotifications();
-        ch.addEventListener('characteristicvaluechanged', ev => { const flags = ev.target.value.getUint8(0); renderHrZones((flags & 1) ? ev.target.value.getUint16(1, true) : ev.target.value.getUint8(1), state.maxHr); });
+        ch.addEventListener('characteristicvaluechanged', ev => {
+          const flags = ev.target.value.getUint8(0);
+          state.diag.pkt2a37 += 1;
+          renderHrZones((flags & 1) ? ev.target.value.getUint16(1, true) : ev.target.value.getUint8(1), state.maxHr);
+          updateDiagUi();
+        });
         state.hrConnected = true; setBleButtonState('btnHr', true, 'Pulzus (csatlakozva)', 'Pulzus (nincs csatlakozva)');
         document.getElementById('pillHr').textContent = 'Forerunner: OK'; document.getElementById('pillHr').classList.add('ok');
+        logSvc('0x2A37 HR értesítés aktív.');
       } catch (e) { logSvc('HR hiba: ' + e.message); }
     };
 
@@ -1039,7 +1150,7 @@
     };
     document.getElementById('btnClearLog').onclick = async () => { const db = await openDb(); const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = renderLogs; };
 
-    renderBlocks(); renderHrZones(null, state.maxHr);
+    renderBlocks(); renderHrZones(null, state.maxHr); updateDiagUi();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>
 </body>
