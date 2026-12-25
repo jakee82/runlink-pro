@@ -1,5 +1,5 @@
-const CACHE_NAME = "runlink-pro-v2.6-sync";
-const ASSETS = ["./", "./index.html", "./runlink-sync.js"];
+const CACHE_NAME = "runlink-pro-v2.7-sync";
+const ASSETS = ["./", "./index.html"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
