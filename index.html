@@ -110,14 +110,6 @@
       flex-shrink: 0; white-space: nowrap;
     }
     .zone-alert { font-size: 12px; color: #ffd166; min-height: 14px; }
-    .zone-status-pill {
-      text-align: center; font-size: 13px; font-weight: 800;
-      padding: 6px 10px; border-radius: 10px;
-      background: #1a2230; border: 1px solid var(--border); color: var(--muted);
-    }
-    .zone-status-pill.ok { background: rgba(34,197,94,0.18); border-color: #22c55e; color: #86efac; }
-    .zone-status-pill.low { background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #7dd3fc; }
-    .zone-status-pill.high { background: rgba(239,68,68,0.22); border-color: #ef4444; color: #fca5a5; }
 
     .plan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .plan-legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
@@ -137,12 +129,19 @@
     .plan-bar {
       width: 100%; border-radius: 8px 8px 4px 4px; position: relative; overflow: hidden;
       border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease;
+      display: flex; align-items: center; justify-content: center;
     }
     .plan-bar.done { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #4ade80; }
     .plan-bar.active { background: #1e293b; border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
     .plan-bar-fill {
       position: absolute; left: 0; right: 0; bottom: 0;
       background: linear-gradient(180deg, #38bdf8, #0284c7); transition: height .35s ease;
+    }
+    .plan-bar-speed {
+      position: relative; z-index: 2;
+      font-size: 13px; font-weight: 800; color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
     }
     .plan-col-top { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
     .plan-col-meta { text-align: center; font-size: 11px; color: var(--muted); }
@@ -232,7 +231,6 @@
           <div class="zone-marker" id="zoneMarker" style="left: 0%;"></div>
         </div>
         <div class="zone-ticks" id="zoneTicks"></div>
-        <div class="zone-status-pill" id="zoneStatusPill">Célzóna: Z2 · Készenlét</div>
         <div class="zone-alert" id="zoneAlert"></div>
       </div>
 
@@ -584,24 +582,12 @@
       document.getElementById('kpiZoneDelta').textContent =
         delta === null ? '--' : (delta === 0 ? 'OK' : (delta > 0 ? `+Z${delta}` : `-Z${Math.abs(delta)}`));
 
-      const pill = document.getElementById('zoneStatusPill');
       const alertEl = document.getElementById('zoneAlert');
-      if (!valid) {
-        pill.className = 'zone-status-pill';
-        pill.textContent = `Célzóna: Z${state.targetZone} · Készenlét`;
+      if (!valid || currentZ === state.targetZone) {
         alertEl.textContent = '';
-      } else if (currentZ === state.targetZone) {
-        pill.className = 'zone-status-pill ok';
-        pill.textContent = `✓ Z${state.targetZone} célzónában vagy — tartsd ezt!`;
-        alertEl.textContent = '';
-      } else if (currentZ < state.targetZone) {
-        pill.className = 'zone-status-pill low';
-        pill.textContent = `▲ Alacsony (Z${currentZ}) — gyorsíts Z${state.targetZone}-be!`;
-        alertEl.textContent = document.getElementById('autoZoneFollow').checked ? `Célzóna: Z${state.targetZone} (jelenleg Z${currentZ})` : '';
       } else {
-        pill.className = 'zone-status-pill high';
-        pill.textContent = `▼ Magas (Z${currentZ}) — lassíts Z${state.targetZone}-be!`;
-        alertEl.textContent = document.getElementById('autoZoneFollow').checked ? `Célzóna: Z${state.targetZone} (jelenleg Z${currentZ})` : '';
+        alertEl.textContent = document.getElementById('autoZoneFollow').checked
+          ? `Célzóna: Z${state.targetZone} (jelenleg Z${currentZ})` : '';
       }
     }
 
@@ -637,9 +623,10 @@
             <div class="plan-bar-slot">
               <div class="plan-bar ${statusClass}" style="height:${heightPct}%;">
                 ${statusClass === 'active' ? `<div class="plan-bar-fill" style="height:${fillPct}%;"></div>` : ''}
+                <span class="plan-bar-speed">${speed.toFixed(1)}</span>
               </div>
             </div>
-            <div class="plan-col-meta"><b>${speed.toFixed(1)}</b> km/h</div>
+            <div class="plan-col-meta">km/h</div>
           </div>
         `;
       }).join('');
@@ -971,7 +958,6 @@
       ctx.clearRect(0, 0, c.width, c.height);
       if (!buckets.length) return;
 
-      // Halvány referencia-rács
       ctx.strokeStyle = 'rgba(159, 176, 199, 0.14)';
       ctx.lineWidth = 1;
       for (let g = 1; g <= 3; g++) {
