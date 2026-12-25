@@ -97,8 +97,8 @@
     .modal-backdrop { position: fixed; inset: 0; z-index: 2000; background: rgba(5, 8, 13, 0.78); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal-backdrop.open { display: flex; }
     .modal-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: grid; gap: 10px; box-shadow: 0 18px 40px rgba(0,0,0,0.55); }
-    .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: grid; grid-template-columns: repeat(4, 1fr); background: #0e131c; border-top: 1px solid var(--border); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
-    .nav button { padding: 10px 6px; border-radius: 10px; background: transparent; border-color: transparent; color: var(--muted); }
+    .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: grid; grid-template-columns: repeat(5, 1fr); background: #0e131c; border-top: 1px solid var(--border); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+    .nav button { padding: 10px 4px; border-radius: 10px; background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; }
     .nav button.active { background: #1b2434; color: var(--text); border-color: var(--border); }
   </style>
 </head>
@@ -180,7 +180,79 @@
       </div>
     </section>
 
+    <section class="view" id="view-health">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong>Garmin / Óra Egészségablak</strong>
+          <span class="pill" id="healthSourcePill">Forrás: BLE + helyi</span>
+        </div>
+        <div class="muted">Napi (reggeli) snapshot workflow: a Garmin Personal API kulcs nem kerül a böngészőbe; a reggeli JSON-import egyszerre frissíti az egészségadatokat és a jóváhagyásra váró tervet.</div>
+        <div class="grid-4">
+          <div class="kpi"><div class="val" id="hBpm">--</div><div class="lbl">Élő HR (bpm)</div></div>
+          <div class="kpi"><div class="val" id="hRestingHr">--</div><div class="lbl">Nyugalmi HR</div></div>
+          <div class="kpi"><div class="val" id="hHrv">--</div><div class="lbl">HRV (ms)</div></div>
+          <div class="kpi"><div class="val" id="hBodyBattery">--</div><div class="lbl">Body Battery</div></div>
+        </div>
+        <div class="grid-4">
+          <div class="kpi"><div class="val" id="hSleep">--</div><div class="lbl">Alvás (óra)</div></div>
+          <div class="kpi"><div class="val" id="hSleepScore">--</div><div class="lbl">Alvás pont</div></div>
+          <div class="kpi"><div class="val" id="hStress">--</div><div class="lbl">Stressz</div></div>
+          <div class="kpi"><div class="val" id="hReadiness">--</div><div class="lbl">Készültség</div></div>
+        </div>
+        <div class="grid-4">
+          <div class="kpi"><div class="val" id="hSteps">--</div><div class="lbl">Lépés</div></div>
+          <div class="kpi"><div class="val" id="hActiveMin">--</div><div class="lbl">Aktív perc</div></div>
+          <div class="kpi"><div class="val" id="hSpo2">--</div><div class="lbl">SpO2 (%)</div></div>
+          <div class="kpi"><div class="val" id="hVo2">--</div><div class="lbl">VO2 Max</div></div>
+        </div>
+        <div class="grid-3">
+          <div class="kpi"><div class="val" id="hLoad">--</div><div class="lbl">Terhelés (7d)</div></div>
+          <div class="kpi"><div class="val" id="hWeight">--</div><div class="lbl">Testsúly (kg)</div></div>
+          <div class="kpi"><div class="val" id="hUpdated">--</div><div class="lbl">Frissítve</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Gyors rögzítés / Reggeli JSON csere</strong>
+        <div class="grid-4">
+          <label class="muted">Nyugalmi HR<input id="inRestingHr" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">HRV (ms)<input id="inHrv" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Body Battery<input id="inBodyBattery" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Alvás (óra)<input id="inSleep" type="number" step="0.1" style="width:100%;margin-top:4px;"></label>
+        </div>
+        <div class="grid-4">
+          <label class="muted">Alvás pont<input id="inSleepScore" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Stressz<input id="inStress" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Készültség<input id="inReadiness" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">VO2 Max<input id="inVo2" type="number" step="0.1" style="width:100%;margin-top:4px;"></label>
+        </div>
+        <div class="grid-4">
+          <label class="muted">Lépés<input id="inSteps" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Aktív perc<input id="inActiveMin" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">SpO2 (%)<input id="inSpo2" type="number" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Testsúly (kg)<input id="inWeight" type="number" step="0.1" style="width:100%;margin-top:4px;"></label>
+        </div>
+        <div class="row">
+          <button class="green" id="btnSaveHealth">Mentés</button>
+          <button class="mini-btn" id="btnExportHealth">JSON export</button>
+          <label class="mini-btn" style="cursor:pointer;">Reggeli JSON import <input id="inHealthFile" type="file" accept="application/json" style="display:none;"></label>
+        </div>
+      </div>
+    </section>
+
     <section class="view" id="view-plan">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong id="proposedPlanTitle">Javasolt terv (jóváhagyásra vár)</strong>
+          <span class="pill" id="proposedPlanPill">Nincs új javaslat</span>
+        </div>
+        <div class="muted" id="proposedPlanMeta">A reggeli adatok alapján készült terv csak jóváhagyás után kerül a futópadra.</div>
+        <div id="proposedPlanBlocks"></div>
+        <div class="row">
+          <button class="green" id="btnApproveProposedPlan">Jóváhagyás és betöltés a padra</button>
+          <button class="mini-btn" id="btnExportApprovedForWatch">Export órára (JSON)</button>
+        </div>
+      </div>
       <div class="card">
         <strong>Beállítások</strong>
         <div class="grid-2">
@@ -298,19 +370,26 @@
   </div>
 
   <nav class="nav">
-    <button class="active" data-view="live">Élő</button><button data-view="plan">Terv</button><button data-view="log">Napló</button><button data-view="service">Szerviz</button>
+    <button class="active" data-view="live">Élő</button>
+    <button data-view="health">Egészség</button>
+    <button data-view="plan">Terv</button>
+    <button data-view="log">Napló</button>
+    <button data-view="service">Szerviz</button>
   </nav>
 
   <script>
-    const PLAN_KEY = 'runlink_custom_plan_v25_cols', SAVED_PLANS_KEY = 'runlink_saved_plans_v25', DB_NAME = 'RunLinkDB', STORE = 'runs', ACTIVE_SPEED_THRESHOLD = 5.0;
+    const PLAN_KEY = 'runlink_custom_plan_v25_cols', SAVED_PLANS_KEY = 'runlink_saved_plans_v25', HEALTH_KEY = 'runlink_garmin_health_v1', PROPOSED_KEY = 'runlink_proposed_plan_v1', DB_NAME = 'RunLinkDB', STORE = 'runs', ACTIVE_SPEED_THRESHOLD = 5.0;
     const PRESETS = {
       base: [{ name: 'Bemelegítés', min: 5, speed: 8.0, zone: 'Z1' }, { name: 'Aerob alap', min: 10, speed: 10.0, zone: 'Z2' }, { name: 'Tempó', min: 6, speed: 12.5, zone: 'Z3' }, { name: 'Levezetés', min: 4, speed: 8.5, zone: 'Z1' }],
       tempo: [{ name: 'Bemelegítés', min: 4, speed: 8.5, zone: 'Z1' }, { name: 'Tempó 1', min: 6, speed: 12.8, zone: 'Z3' }, { name: 'Pihenő', min: 3, speed: 8.2, zone: 'Z2' }, { name: 'Levezetés', min: 4, speed: 8.0, zone: 'Z1' }],
       pyramid: [{ name: 'Z1 start', min: 3, speed: 7.8, zone: 'Z1' }, { name: 'Z2 fel', min: 5, speed: 10.2, zone: 'Z2' }, { name: 'Z3 csúcs', min: 5, speed: 12.6, zone: 'Z3' }]
     };
+    const DEFAULT_HEALTH = { restingHr: null, hrv: null, bodyBattery: null, sleepHours: null, sleepScore: null, stress: null, readiness: null, steps: null, activeMin: null, spo2: null, vo2Max: null, load7d: null, weightKg: null, updatedAt: null, source: 'nincs' };
     const state = {
       maxHr: 185, targetZone: 2, autoZoneMode: 'speed', hrCooldownMs: 12000, hrStepKmh: 0.5, hrZoneBias: 0, bpm: null, speed: 0, targetSpeed: 8.0, distanceKm: 0, elapsedSec: 0, running: false, starting: false, simActive: false, ftmsConnected: false, hrConnected: false, ftmsDataReceived: false,
       saving: false, lastSaveHash: '', lastSaveAt: 0, lastHrCtrlAt: 0, lastSampleSec: -1, hrSamples: [], maxHrSeen: 0, kcal: 0, zoneSec: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }, samples: [],
+      health: { ...DEFAULT_HEALTH, ...(JSON.parse(localStorage.getItem(HEALTH_KEY) || 'null') || {}) },
+      proposedPlan: JSON.parse(localStorage.getItem(PROPOSED_KEY) || 'null'),
       blocks: JSON.parse(localStorage.getItem(PLAN_KEY) || 'null') || PRESETS.base.slice(),
       savedPlans: JSON.parse(localStorage.getItem(SAVED_PLANS_KEY) || 'null') || [{ id: 'default-base', name: 'Alap Z2 edzés', blocks: PRESETS.base.slice() }],
       activePlanId: 'default-base', editingBlockIdx: null, blockIdx: 0, blockElapsedSec: 0, ftmsDevice: null, hrDevice: null, ftmsServer: null, ftmsSvc: null, ftmsControlChar: null, wakeLock: null,
@@ -325,6 +404,50 @@
     function formatMMSS(sec) { const s = Math.max(0, Math.round(sec)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     function getZoneIndex(bpm, maxHr = state.maxHr) { const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p)); const i = cuts.findIndex(c => bpm <= c); return i === -1 ? 4 : i; }
     function zoneTargetBpm(zStr, maxHr = state.maxHr) { const z = Number(String(zStr || 'Z2').replace('Z', '')) || 2; return Math.round(maxHr * ({ 1: 0.56, 2: 0.66, 3: 0.76, 4: 0.86, 5: 0.95 }[z] || 0.66)); }
+
+    function renderProposedPlan() {
+      const p = state.proposedPlan, pill = document.getElementById('proposedPlanPill'), meta = document.getElementById('proposedPlanMeta'), box = document.getElementById('proposedPlanBlocks'), btn = document.getElementById('btnApproveProposedPlan');
+      if (!p || !Array.isArray(p.blocks) || !p.blocks.length) {
+        pill.textContent = 'Nincs új javaslat'; pill.classList.remove('ok');
+        meta.textContent = 'A reggeli JSON-importtal betöltött javasolt terv itt jelenik meg jóváhagyásra.';
+        box.innerHTML = ''; btn.disabled = true; return;
+      }
+      pill.textContent = p.approved ? 'Jóváhagyva' : 'Jóváhagyásra vár'; pill.classList.toggle('ok', Boolean(p.approved));
+      meta.textContent = `${p.name || 'Reggeli javaslat'}${p.fetchedAt ? ` · ${p.fetchedAt}` : ''}`;
+      box.innerHTML = p.blocks.map((b, i) => `<div class="block-row"><span><b>${i+1}. ${b.name || 'Blokk'}</b> — ${Number(b.min)||5}p · ${Number(b.speed||8).toFixed(1)} km/h · ${b.zone || 'Z2'}</span></div>`).join('');
+      btn.disabled = false;
+    }
+
+    function renderHealthView() {
+      const h = state.health, fmt = (v, d = 0) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) ? '--' : Number(v).toFixed(d);
+      document.getElementById('hBpm').textContent = state.bpm ? `${state.bpm}` : '--';
+      document.getElementById('hRestingHr').textContent = h.restingHr ?? '--';
+      document.getElementById('hHrv').textContent = h.hrv ?? '--';
+      document.getElementById('hBodyBattery').textContent = h.bodyBattery ?? '--';
+      document.getElementById('hSleep').textContent = fmt(h.sleepHours, 1);
+      document.getElementById('hSleepScore').textContent = h.sleepScore ?? '--';
+      document.getElementById('hStress').textContent = h.stress ?? '--';
+      document.getElementById('hReadiness').textContent = h.readiness ?? '--';
+      document.getElementById('hSteps').textContent = h.steps ?? '--';
+      document.getElementById('hActiveMin').textContent = h.activeMin ?? '--';
+      document.getElementById('hSpo2').textContent = h.spo2 ?? '--';
+      document.getElementById('hVo2').textContent = fmt(h.vo2Max, 1);
+      document.getElementById('hLoad').textContent = h.load7d ?? '--';
+      document.getElementById('hWeight').textContent = fmt(h.weightKg, 1);
+      document.getElementById('hUpdated').textContent = h.updatedAt ? new Date(h.updatedAt).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : '--';
+      const pill = document.getElementById('healthSourcePill');
+      pill.textContent = state.hrConnected ? 'Forrás: BLE élő + helyi' : `Forrás: ${h.source || 'helyi'}`;
+      pill.classList.toggle('ok', state.hrConnected || Boolean(h.updatedAt));
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v ?? ''; };
+      setVal('inRestingHr', h.restingHr); setVal('inHrv', h.hrv); setVal('inBodyBattery', h.bodyBattery); setVal('inSleep', h.sleepHours);
+      setVal('inSleepScore', h.sleepScore); setVal('inStress', h.stress); setVal('inReadiness', h.readiness); setVal('inVo2', h.vo2Max);
+      setVal('inSteps', h.steps); setVal('inActiveMin', h.activeMin); setVal('inSpo2', h.spo2); setVal('inWeight', h.weightKg);
+    }
+    function persistHealth(source = 'kézi') {
+      state.health.updatedAt = Date.now(); state.health.source = source;
+      localStorage.setItem(HEALTH_KEY, JSON.stringify(state.health)); renderHealthView();
+    }
+
     function updateTuneUi() {
       document.getElementById('tuneCooldownVal').textContent = `${Math.round(state.hrCooldownMs / 1000)}s`;
       document.getElementById('tuneStepVal').textContent = state.hrStepKmh.toFixed(1);
@@ -381,7 +504,10 @@
     document.querySelectorAll('.nav button').forEach(btn => btn.addEventListener('click', () => {
       document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active')); document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       btn.classList.add('active'); document.getElementById('view-' + btn.dataset.view).classList.add('active');
-      if (btn.dataset.view === 'log') renderLogs(); if (btn.dataset.view === 'service') updateDiagUi();
+      if (btn.dataset.view === 'health') renderHealthView();
+      if (btn.dataset.view === 'plan') renderProposedPlan();
+      if (btn.dataset.view === 'log') renderLogs();
+      if (btn.dataset.view === 'service') updateDiagUi();
     }));
 
     function applyHrAutoControl(currentZ) {
@@ -416,6 +542,7 @@
       const alertActive = valid && state.autoZoneMode !== 'off' && currentZ !== state.targetZone;
       document.getElementById('hrHeroBox').classList.toggle('zone-alert-blink', alertActive);
       document.getElementById('zoneAlert').textContent = !alertActive ? '' : (currentZ < state.targetZone ? `ALACSONY PULZUS: Z${currentZ} (cél: Z${state.targetZone})` : `MAGAS PULZUS: Z${currentZ} (cél: Z${state.targetZone})`);
+      if (document.getElementById('view-health')?.classList.contains('active')) renderHealthView();
       if (valid) applyHrAutoControl(currentZ);
     }
 
@@ -522,6 +649,19 @@
     document.getElementById('btnAddBlock').onclick = () => { const item = { name: document.getElementById('blockName').value.trim() || 'Egyedi blokk', min: Math.max(1, Number(document.getElementById('blockMin').value) || 5), speed: Math.max(1, Number(document.getElementById('blockSpeed').value) || 10), zone: document.getElementById('blockZone').value }; if (state.editingBlockIdx !== null) { state.blocks[state.editingBlockIdx] = item; resetBlockEditor(); } else state.blocks.push(item); renderBlocks(); };
     document.getElementById('btnLoadPreset').onclick = () => { const k = document.getElementById('simPresetSelect').value; state.blocks = (PRESETS[k] || PRESETS.base).map(b => ({ ...b })); renderBlocks(); resetSessionCounters('sablon: ' + k); };
 
+    document.getElementById('btnApproveProposedPlan').onclick = () => {
+      const p = state.proposedPlan; if (!p || !Array.isArray(p.blocks) || !p.blocks.length) return;
+      state.blocks = p.blocks.map(b => ({ name: b.name || 'Blokk', min: Math.max(1, Number(b.min) || 5), speed: Math.max(0.5, Number(b.speed) || 8), zone: b.zone || 'Z2' }));
+      document.getElementById('planNameInput').value = p.name || 'Reggeli jóváhagyott terv';
+      p.approved = true; localStorage.setItem(PROPOSED_KEY, JSON.stringify(p));
+      renderBlocks(); renderProposedPlan(); resetSessionCounters('reggeli terv jóváhagyva');
+      logSvc(`Reggeli terv jóváhagyva és betöltve: ${p.name || 'Reggeli javaslat'}`);
+    };
+    document.getElementById('btnExportApprovedForWatch').onclick = () => {
+      const payload = { exportedAt: new Date().toISOString(), targetGoal: '7km_60min_2027-04-10', maxHr: state.maxHr, blocks: state.blocks };
+      downloadFile('runlink-approved-plan.json', JSON.stringify(payload, null, 2), 'application/json');
+    };
+
     document.getElementById('btnCooldownMinus').onclick = () => { state.hrCooldownMs = Math.max(4000, state.hrCooldownMs - 2000); updateTuneUi(); logSvc(`Finomhangolás: hűtés ${state.hrCooldownMs / 1000}s`); };
     document.getElementById('btnCooldownPlus').onclick = () => { state.hrCooldownMs = Math.min(30000, state.hrCooldownMs + 2000); updateTuneUi(); logSvc(`Finomhangolás: hűtés ${state.hrCooldownMs / 1000}s`); };
     document.getElementById('btnStepMinus').onclick = () => { state.hrStepKmh = Math.max(0.5, Number((state.hrStepKmh - 0.5).toFixed(1))); updateTuneUi(); logSvc(`Finomhangolás: lépésköz ${state.hrStepKmh.toFixed(1)} km/h`); };
@@ -532,6 +672,29 @@
     async function nudgeSpeedNow(delta) { const base = Number(state.targetSpeed || state.speed || state.blocks[state.blockIdx]?.speed || 3.0); const next = Math.max(0.5, Math.min(18.0, Number((base + delta).toFixed(1)))); state.lastHrCtrlAt = Date.now(); logSvc(`Kézi finomhangolás: ${base.toFixed(1)} → ${next.toFixed(1)} km/h`); if (state.ftmsConnected && !state.simActive) await sendTargetSpeedKmh(next); else { state.targetSpeed = next; state.speed = next; updateLiveMetrics(); } }
     document.getElementById('btnNudgeMinus').onclick = () => nudgeSpeedNow(-0.5);
     document.getElementById('btnNudgePlus').onclick = () => nudgeSpeedNow(0.5);
+
+    document.getElementById('btnSaveHealth').onclick = () => {
+      const numOrNull = id => { const raw = document.getElementById(id).value.trim(); if (raw === '') return null; const n = Number(raw); return Number.isFinite(n) ? n : null; };
+      state.health = { ...state.health, restingHr: numOrNull('inRestingHr'), hrv: numOrNull('inHrv'), bodyBattery: numOrNull('inBodyBattery'), sleepHours: numOrNull('inSleep'), sleepScore: numOrNull('inSleepScore'), stress: numOrNull('inStress'), readiness: numOrNull('inReadiness'), vo2Max: numOrNull('inVo2'), steps: numOrNull('inSteps'), activeMin: numOrNull('inActiveMin'), spo2: numOrNull('inSpo2'), weightKg: numOrNull('inWeight') };
+      persistHealth('kézi');
+    };
+    document.getElementById('btnExportHealth').onclick = () => downloadFile('runlink-garmin-health.json', JSON.stringify({ ...state.health, liveBpm: state.bpm, maxHr: state.maxHr, proposedPlan: state.proposedPlan }, null, 2), 'application/json');
+    document.getElementById('inHealthFile').onchange = async e => {
+      const file = e.target.files?.[0]; if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const healthPatch = parsed.health && typeof parsed.health === 'object' ? parsed.health : parsed;
+        state.health = { ...DEFAULT_HEALTH, ...state.health, ...healthPatch };
+        persistHealth(parsed.health?.source || 'JSON import');
+        if (parsed.proposedPlan && Array.isArray(parsed.proposedPlan.blocks)) {
+          state.proposedPlan = { ...parsed.proposedPlan, fetchedAt: parsed.fetchedAt || new Date().toLocaleString('hu-HU'), approved: false };
+          localStorage.setItem(PROPOSED_KEY, JSON.stringify(state.proposedPlan));
+          renderProposedPlan();
+          logSvc(`Új reggeli javasolt terv érkezett: ${state.proposedPlan.name || 'Reggeli javaslat'} (jóváhagyásra vár).`);
+        }
+      } catch (err) { logSvc('Egészség JSON hiba: ' + err.message); }
+      e.target.value = '';
+    };
 
     document.getElementById('btnLiveSimStart').onclick = () => {
       if (liveSimTimer) return; resetSessionCounters('szim'); const mult = Number(document.getElementById('liveSimSpeed').value || 5); startSessionClock(true); let step = 0;
@@ -652,7 +815,7 @@
     document.getElementById('btnExportCsv').onclick = async () => { const rows = ['date,label,isSim,distanceKm,durationSec,avgSpeed,avgHr,maxHr,kcal']; (await getRuns()).forEach(r => rows.push([r.date, r.label, Boolean(r.isSim), Number(r.distanceKm || 0).toFixed(2), Number(r.durationSec || 0), Number(r.avgSpeed || 0).toFixed(2), Number(r.avgHr || 0), Number(r.maxHr || 0), Number(r.kcal || 0)].map(csvCell).join(','))); downloadFile('runlink-runs.csv', rows.join('\n'), 'text/csv'); };
     document.getElementById('btnClearLog').onclick = async () => { const db = await openDb(); const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = renderLogs; };
 
-    renderBlocks(); renderHrZones(null, state.maxHr); updateDiagUi();
+    renderBlocks(); renderProposedPlan(); renderHrZones(null, state.maxHr); renderHealthView(); updateDiagUi();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>
 </body>
