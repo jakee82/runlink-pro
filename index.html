@@ -273,7 +273,7 @@
   </nav>
 
   <script>
-    const PLAN_KEY = 'runlink_custom_plan_v25_cols', SAVED_PLANS_KEY = 'runlink_saved_plans_v25', DB_NAME = 'RunLinkDB', STORE = 'runs', ACTIVE_SPEED_THRESHOLD = 5.0, HR_CTRL_COOLDOWN_MS = 20000;
+    const PLAN_KEY = 'runlink_custom_plan_v25_cols', SAVED_PLANS_KEY = 'runlink_saved_plans_v25', DB_NAME = 'RunLinkDB', STORE = 'runs', ACTIVE_SPEED_THRESHOLD = 5.0, HR_CTRL_COOLDOWN_MS = 12000;
     const PRESETS = {
       base: [{ name: 'Bemelegítés', min: 5, speed: 8.0, zone: 'Z1' }, { name: 'Aerob alap', min: 10, speed: 10.0, zone: 'Z2' }, { name: 'Tempó', min: 6, speed: 12.5, zone: 'Z3' }, { name: 'Levezetés', min: 4, speed: 8.5, zone: 'Z1' }],
       tempo: [{ name: 'Bemelegítés', min: 4, speed: 8.5, zone: 'Z1' }, { name: 'Tempó 1', min: 6, speed: 12.8, zone: 'Z3' }, { name: 'Pihenő', min: 3, speed: 8.2, zone: 'Z2' }, { name: 'Levezetés', min: 4, speed: 8.0, zone: 'Z1' }],
@@ -351,15 +351,17 @@
 
     function applyHrAutoControl(currentZ) {
       if (state.autoZoneMode !== 'hr' || !state.running || state.starting || state.simActive || !state.ftmsConnected) return;
-      if (currentZ === state.targetZone) return;
+      const diff = currentZ - state.targetZone;
+      if (diff === 0) return;
       const now = Date.now();
       if (now - state.lastHrCtrlAt < HR_CTRL_COOLDOWN_MS) return;
-      const deltaStep = currentZ > state.targetZone ? -0.5 : 0.5;
+      const stepMag = Math.abs(diff) >= 2 ? 1.0 : 0.5;
+      const deltaStep = diff > 0 ? -stepMag : stepMag;
       const base = Number(state.targetSpeed || state.speed || state.blocks[state.blockIdx]?.speed || 3.0);
       const nextSpeed = Math.max(0.5, Math.min(18.0, Number((base + deltaStep).toFixed(1))));
       if (nextSpeed === base) return;
       state.lastHrCtrlAt = now;
-      logSvc(`Pulzusvezérlés (Z${currentZ} → cél Z${state.targetZone}): ${base.toFixed(1)} → ${nextSpeed.toFixed(1)} km/h`);
+      logSvc(`Pulzusvezérlés (Z${currentZ} → cél Z${state.targetZone}, ${deltaStep > 0 ? '+' : ''}${deltaStep.toFixed(1)}): ${base.toFixed(1)} → ${nextSpeed.toFixed(1)} km/h`);
       sendTargetSpeedKmh(nextSpeed);
     }
 
@@ -395,7 +397,7 @@
       if (state.autoZoneMode !== 'hr') state.targetSpeed = Number(activeBlk.speed) || 0;
       document.getElementById('kpiTargetSpeed').textContent = Number(state.targetSpeed || activeBlk.speed || 0).toFixed(1);
       document.getElementById('kpiEta').textContent = formatMMSS(Math.max(0, totalSec - doneSec));
-      if (state.autoZoneMode !== 'off') { const zNum = Number(String(activeBlk.zone).replace('Z', '')) || 2; if (state.targetZone !== zNum) { state.targetZone = zNum; document.getElementById('targetZoneSelect').value = String(zNum); } }
+      if (state.autoZoneMode !== 'off') { const zNum = Number(String(activeBlk.zone).replace('Z', '')) || 2; if (state.targetZone !== zNum) { state.targetZone = zNum; state.lastHrCtrlAt = 0; document.getElementById('targetZoneSelect').value = String(zNum); } }
     }
 
     function updateLiveMetrics() {
@@ -430,6 +432,7 @@
         if (state.blockElapsedSec >= blkSec) {
           if (state.blockIdx < state.blocks.length - 1) {
             state.blockIdx += 1; state.blockElapsedSec = 0; const nextBlk = state.blocks[state.blockIdx];
+            state.lastHrCtrlAt = 0;
             logSvc(`Következő blokk: ${nextBlk.name} (${nextBlk.speed} km/h)`);
             if (state.autoZoneMode !== 'hr' && state.ftmsConnected && !state.simActive && document.getElementById('autoSpeedOnBlock')?.checked) sendTargetSpeedKmh(nextBlk.speed);
           } else finishPlanAutomatically();
@@ -570,7 +573,7 @@
     async function renderLogs() { cachedRuns = await getRuns(); selectedRunIdx = 0; renderLogAnalytics(); }
 
     document.getElementById('maxHrInput').onchange = e => { state.maxHr = Math.max(120, Number(e.target.value) || 185); renderHrZones(state.bpm, state.maxHr); };
-    document.getElementById('targetZoneSelect').onchange = e => { state.targetZone = Number(e.target.value) || 2; renderHrZones(state.bpm, state.maxHr); };
+    document.getElementById('targetZoneSelect').onchange = e => { state.targetZone = Number(e.target.value) || 2; state.lastHrCtrlAt = 0; renderHrZones(state.bpm, state.maxHr); };
     document.getElementById('autoZoneMode').onchange = e => { state.autoZoneMode = e.target.value; state.lastHrCtrlAt = 0; renderPlanColumns(); renderHrZones(state.bpm, state.maxHr); };
     document.getElementById('allowFallbackSpeed').onchange = updateLiveMetrics;
     function downloadFile(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); }
