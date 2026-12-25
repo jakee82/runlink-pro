@@ -395,7 +395,7 @@
       if (state.autoZoneMode !== 'hr') state.targetSpeed = Number(activeBlk.speed) || 0;
       document.getElementById('kpiTargetSpeed').textContent = Number(state.targetSpeed || activeBlk.speed || 0).toFixed(1);
       document.getElementById('kpiEta').textContent = formatMMSS(Math.max(0, totalSec - doneSec));
-      if (state.autoZoneMode === 'speed') { const zNum = Number(String(activeBlk.zone).replace('Z', '')) || 2; if (state.targetZone !== zNum) { state.targetZone = zNum; document.getElementById('targetZoneSelect').value = String(zNum); } }
+      if (state.autoZoneMode !== 'off') { const zNum = Number(String(activeBlk.zone).replace('Z', '')) || 2; if (state.targetZone !== zNum) { state.targetZone = zNum; document.getElementById('targetZoneSelect').value = String(zNum); } }
     }
 
     function updateLiveMetrics() {
