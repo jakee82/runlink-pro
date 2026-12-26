@@ -753,7 +753,7 @@
   <script>
   (() => {
     const WORKER_URL = "https://runlink-garmin.jakus-istvan.workers.dev";
-    const SYNC_KEY = ""; // Ha állítottál be SYNC_KEY titkot a Workerben, ide írd be
+    const SYNC_KEY = "";
 
     function todayIso() {
       const now = new Date();
@@ -777,7 +777,7 @@
       const h = payload.health;
       const ts = payload.fetchedAt ? Date.parse(payload.fetchedAt) : Date.now();
       const updatedAt = Number.isFinite(ts) ? ts : Date.now();
-      const patch = { source: payload.source || "Garmin API", updatedAt };
+      const patch = { source: payload.activeSource || payload.source || "Garmin API", updatedAt };
       if (h.restingHr != null) patch.restingHr = h.restingHr;
       if (h.steps != null) patch.steps = h.steps;
       if (h.stress != null) patch.stress = h.stress;
@@ -799,7 +799,7 @@
       if (typeof renderHealthView === "function") renderHealthView();
     }
 
-    async function syncGarminHealth(date = todayIso()) {
+    async function syncGarminHealth(date = todayIso(), force = true) {
       const btn = document.getElementById("btnGarminSync");
       const prev = btn ? btn.textContent : "Garmin Sync";
       if (btn) { btn.disabled = true; btn.textContent = "Töltés..."; }
@@ -807,7 +807,9 @@
         const headers = { Accept: "application/json" };
         if (SYNC_KEY) headers["X-Sync-Key"] = SYNC_KEY;
         const user = (typeof activeUser === "string" && activeUser) || sessionStorage.getItem(SESSION_USER_KEY) || "default";
-        const res = await fetch(`${WORKER_URL}/?date=${encodeURIComponent(date)}&user=${encodeURIComponent(user)}`, { headers });
+        const q = new URLSearchParams({ date, user });
+        if (force) q.set("force", "1");
+        const res = await fetch(`${WORKER_URL}/?${q.toString()}`, { headers, cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data || data.ok !== true) throw new Error(data?.error || "Érvénytelen válasz");
@@ -829,10 +831,15 @@
     window.syncGarminHealth = syncGarminHealth;
     window.RunLinkGarminSync = { sync: syncGarminHealth };
 
-    document.addEventListener("DOMContentLoaded", () => {
+    const bind = () => {
       const btn = document.getElementById("btnGarminSync");
-      if (btn) btn.addEventListener("click", () => syncGarminHealth().catch(() => {}));
-    });
+      if (btn && !btn.dataset.rlBound) {
+        btn.dataset.rlBound = "1";
+        btn.addEventListener("click", () => syncGarminHealth(todayIso(), true).catch(() => {}));
+      }
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+    else bind();
   })();
   </script>
 </body>
