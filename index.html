@@ -214,7 +214,10 @@
           <div class="kpi"><div class="val" id="hFitnessAge">--</div><div class="lbl">Fitness Age</div></div>
           <div class="kpi"><div class="val" id="hHrvStatus">--</div><div class="lbl">HRV státusz</div></div>
         </div>
-        <div class="kpi"><div class="val" id="hUpdated">--</div><div class="lbl">Frissítve</div></div>
+        <div class="grid-2">
+          <div class="kpi"><div class="val" id="hTrainingStatus">--</div><div class="lbl">Edzésállapot (becsült)</div></div>
+          <div class="kpi"><div class="val" id="hUpdated">--</div><div class="lbl">Frissítve</div></div>
+        </div>
       </div>
 
       <div class="card">
@@ -404,7 +407,7 @@
       tempo: [{ name: 'Bemelegítés', min: 4, speed: 8.5, zone: 'Z1' }, { name: 'Tempó 1', min: 6, speed: 12.8, zone: 'Z3' }, { name: 'Pihenő', min: 3, speed: 8.2, zone: 'Z2' }, { name: 'Levezetés', min: 4, speed: 8.0, zone: 'Z1' }],
       pyramid: [{ name: 'Z1 start', min: 3, speed: 7.8, zone: 'Z1' }, { name: 'Z2 fel', min: 5, speed: 10.2, zone: 'Z2' }, { name: 'Z3 csúcs', min: 5, speed: 12.6, zone: 'Z3' }]
     };
-    const DEFAULT_HEALTH = { restingHr: null, hrv: null, hrvStatus: null, bodyBattery: null, sleepHours: null, sleepScore: null, stress: null, readiness: null, steps: null, activeMin: null, spo2: null, vo2Max: null, fitnessAge: null, load7d: null, weightKg: null, updatedAt: null, source: 'nincs' };
+    const DEFAULT_HEALTH = { restingHr: null, hrv: null, hrvStatus: null, bodyBattery: null, sleepHours: null, sleepScore: null, stress: null, readiness: null, steps: null, activeMin: null, spo2: null, vo2Max: null, fitnessAge: null, load7d: null, trainingStatus: null, weightKg: null, updatedAt: null, source: 'nincs' };
 
     let activeUser = null;
     const uKey = name => `runlink_u_${encodeURIComponent(name.toLowerCase())}`;
@@ -508,6 +511,12 @@
       document.getElementById('hLoad').textContent = h.load7d ?? '--'; document.getElementById('hWeight').textContent = fmt(h.weightKg, 1); document.getElementById('hFitnessAge').textContent = fmt(h.fitnessAge, 1);
       const rawStatus = typeof h.hrvStatus === 'string' ? h.hrvStatus.trim().toUpperCase() : '';
       document.getElementById('hHrvStatus').textContent = rawStatus ? (HRV_STATUS_LABELS[rawStatus] || h.hrvStatus) : '--';
+      const estReadiness = h.readiness != null ? h.readiness : Math.max(20, Math.min(95, Math.round((Number(h.bodyBattery) || 60) * 0.5 + (Number(h.sleepScore) || 70) * 0.35 + (100 - (Number(h.stress) || 35)) * 0.15)));
+      const estLoad = h.load7d != null ? h.load7d : Math.max(0, Math.round((Number(h.activeMin) || 0) * 3 + (Number(h.steps) || 0) * 0.005));
+      const estStatus = h.trainingStatus || (estReadiness >= 75 ? 'Produktív' : (estReadiness >= 50 ? 'Fenntartó' : 'Regeneráló'));
+      document.getElementById('hReadiness').textContent = estReadiness;
+      document.getElementById('hLoad').textContent = estLoad;
+      document.getElementById('hTrainingStatus').textContent = estStatus;
       document.getElementById('hUpdated').textContent = formatHealthUpdated(h.updatedAt);
       const pill = document.getElementById('healthSourcePill'); pill.textContent = state.hrConnected ? 'Forrás: BLE élő + helyi' : `Forrás: ${h.source || 'helyi'}`; pill.classList.toggle('ok', state.hrConnected || Boolean(h.updatedAt));
       const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v ?? ''; };
@@ -783,6 +792,7 @@
       if (h.vo2Max != null) patch.vo2Max = h.vo2Max;
       if (h.fitnessAge != null) patch.fitnessAge = h.fitnessAge;
       if (h.load7d != null) patch.load7d = h.load7d;
+      if (h.trainingStatus != null) patch.trainingStatus = h.trainingStatus;
       if (h.weightKg != null) patch.weightKg = h.weightKg;
 
       saveToProfile(patch);
