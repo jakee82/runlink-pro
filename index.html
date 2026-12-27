@@ -832,6 +832,7 @@
 
       // Base comfortable speed from recent runs or current plan
       const advCfg = getAdvPlannerSettings(activeUser);
+      const weeklyLimit = advCfg.enabled ? advCfg.weeklyKmLimit : 32;
       const speeds = (runs || []).map(r => {
         if (advCfg.enabled && advCfg.speedFilter === 'active' && Array.isArray(r.samples) && r.samples.length > 2) {
           const m = computeRunMetrics(r);
@@ -1576,7 +1577,7 @@
     }
     async function renderLogs() { if (!activeUser) return; cachedRuns = await getRuns(); selectedRunIdx = 0; renderLogAnalytics(); }
 
-    document.getElementById('maxHrInput').onchange = e => { state.maxHr = Math.max(120, Number(e.target.value) || 179); persistUserState(); renderHrZones(state.bpm, state.maxHr); };
+    document.getElementById('maxHrInput').onchange = e => { state.maxHr = Math.max(120, Number(e.target.value) || 179); state.maxHrManualOverride = true; persistUserState(); renderHrZones(state.bpm, state.maxHr); };
     document.getElementById('btnApplyAge').onclick = () => {
       const v = Number(document.getElementById('ageInput').value);
       if (!Number.isFinite(v) || v < 14 || v > 100) return;
@@ -1661,6 +1662,7 @@
         Object.keys(overrides).forEach(k => { if (overrides[k]) delete patch[k]; });
         if (typeof resolveEffectiveMaxHr === "function" && typeof state === "object" && state) {
           if (patch.syncedMaxHr != null) state.health.syncedMaxHr = patch.syncedMaxHr;
+          else if (h.maxHr == null) state.health.syncedMaxHr = null;
           resolveEffectiveMaxHr(state.maxHr);
         }
       } catch {}
