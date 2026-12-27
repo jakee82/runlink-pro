@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RunLink Pro v2.17</title>
+  <title>RunLink Pro v2.17.2</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
@@ -131,7 +131,7 @@
   <div class="app">
     <div class="topbar">
       <div class="row" style="gap:8px;">
-        <strong>RunLink Pro v2.17</strong>
+        <strong>RunLink Pro v2.17.2</strong>
         <button class="mini-btn" id="btnSwitchUser">Profil: --</button>
       </div>
       <div class="pills">
@@ -263,6 +263,27 @@
         <button id="btnManualUpload" type="button">KÉZI FELTÖLTÉS</button>
         <button id="btnExportHealth" type="button">EXPORT</button>
       </div>
+
+      <div class="card">
+              <div class="row" style="justify-content:space-between;">
+                <strong>Automata élettani beállítások</strong>
+                <span class="pill ok" id="physioModePill">Automatikus</span>
+              </div>
+              <div class="muted">Elsődleges az óra/szinkron adata, másodlagos a célzott kézi felülírás (pl. életkor), harmadlagos a számított tartalék.</div>
+              <div class="row" style="gap:8px;margin-top:2px;">
+                <label class="muted" style="display:flex;align-items:center;gap:6px;margin:0;">
+                  <span>Életkor (év):</span>
+                  <input id="ageInput" type="number" min="14" max="100" placeholder="pl. 41" style="width:84px;padding:6px 8px;" />
+                </label>
+                <button class="mini-btn green" id="btnApplyAge" type="button">Alkalmaz</button>
+                <button class="mini-btn" id="btnResetAgeOverride" type="button" style="display:none;">Vissza az órára</button>
+              </div>
+              <div class="block-row" style="margin-top:2px;">
+                <span class="muted" id="autoPhysioSummary">Becsült max. pulzus: 179 bpm (220 - 41 · Auto) · Célzóna: Z2 (Aerob alap)</span>
+              </div>
+              <input id="maxHrInput" type="hidden" value="179">
+              <input id="targetZoneSelect" type="hidden" value="2">
+            </div>
     </section>
 
     <section class="view" id="view-plan">
@@ -279,27 +300,7 @@
           <button class="mini-btn" id="btnExportApprovedForWatch">Export órára (JSON)</button>
         </div>
       </div>
-      <div class="card">
-        <div class="row" style="justify-content:space-between;">
-          <strong>Automata élettani beállítások</strong>
-          <span class="pill ok" id="physioModePill">Automatikus</span>
-        </div>
-        <div class="muted">Elsődleges az óra/szinkron adata, másodlagos a célzott kézi felülírás (pl. életkor), harmadlagos a számított tartalék.</div>
-        <div class="row" style="gap:8px;margin-top:2px;">
-          <label class="muted" style="display:flex;align-items:center;gap:6px;margin:0;">
-            <span>Életkor (év):</span>
-            <input id="ageInput" type="number" min="14" max="100" placeholder="pl. 41" style="width:84px;padding:6px 8px;" />
-          </label>
-          <button class="mini-btn green" id="btnApplyAge" type="button">Alkalmaz</button>
-          <button class="mini-btn" id="btnResetAgeOverride" type="button" style="display:none;">Vissza az órára</button>
-        </div>
-        <div class="block-row" style="margin-top:2px;">
-          <span class="muted" id="autoPhysioSummary">Becsült max. pulzus: 179 bpm (220 - 41 · Auto) · Célzóna: Z2 (Aerob alap)</span>
-        </div>
-        <input id="maxHrInput" type="hidden" value="179">
-        <input id="targetZoneSelect" type="hidden" value="2">
-      </div>
-      <div class="card">
+<div class="card">
         <strong>Célbeállítás (0% dőlés)</strong>
         <div class="grid-3">
           <label class="muted">Céltáv (km)<br><input id="goalKmInput" type="number" step="0.5" min="1" max="42.2" value="7.0" style="width:100%;margin-top:4px;"></label>
@@ -1158,7 +1159,7 @@
     document.getElementById('btnAddBlock').onclick = () => { const item = { name: document.getElementById('blockName').value.trim() || 'Egyedi blokk', min: Math.max(1, Number(document.getElementById('blockMin').value) || 5), speed: Math.max(1, Number(document.getElementById('blockSpeed').value) || 10), zone: document.getElementById('blockZone').value }; if (state.editingBlockIdx !== null) { state.blocks[state.editingBlockIdx] = item; resetBlockEditor(); } else state.blocks.push(item); renderBlocks(); };
     document.getElementById('btnLoadPreset').onclick = () => { const k = document.getElementById('simPresetSelect').value; state.blocks = (PRESETS[k] || PRESETS.base).map(b => ({ ...b })); renderBlocks(); resetSessionCounters('sablon: ' + k); };
 
-    document.getElementById('btnApproveProposedPlan').onclick = () => { const p = state.proposedPlan; if (!p || !Array.isArray(p.blocks) || !p.blocks.length) return; state.blocks = p.blocks.map(b => ({ name: b.name || 'Blokk', min: Math.max(1, Number(b.min) || 5), speed: Math.max(0.5, Number(b.speed) || 8), zone: b.zone || 'Z2' })); document.getElementById('planNameInput').value = p.name || 'Reggeli jóváhagyott terv'; p.approved = true; persistUserState(); renderBlocks(); renderProposedPlan(); resetSessionCounters('reggeli terv jóváhagyva'); const liveBtn = document.querySelector('.nav button[data-view="live"]'); if (liveBtn) liveBtn.click(); };
+    document.getElementById('btnApproveProposedPlan').onclick = () => { const p = state.proposedPlan; if (!p || !Array.isArray(p.blocks) || !p.blocks.length) return; state.blocks = p.blocks.map(b => ({ name: b.name || 'Blokk', min: Math.max(1, Number(b.min) || 5), speed: Math.max(0.5, Number(b.speed) || 8), zone: b.zone || 'Z2' })); document.getElementById('planNameInput').value = p.name || 'Reggeli jóváhagyott terv'; p.approved = true; persistUserState(); renderBlocks(); renderProposedPlan(); resetSessionCounters('reggeli terv jóváhagyva'); };
     document.getElementById('btnExportApprovedForWatch').onclick = () => downloadFile(`runlink-${activeUser || 'user'}-plan.json`, JSON.stringify({ user: activeUser, exportedAt: new Date().toISOString(), maxHr: state.maxHr, blocks: state.blocks }, null, 2), 'application/json');
     document.getElementById('btnGenerateProposal').onclick = () => generatePlannerProposal(true);
     function estimateGoalFeasibility(goal) {
