@@ -1,4 +1,4 @@
-const CACHE_NAME = "runlink-pro-v2.11-planner-details";
+const CACHE_NAME = "runlink-pro-v2.12-planner-badge";
 const ASSETS = ["./", "./index.html"];
 
 self.addEventListener("install", (event) => {
