@@ -280,10 +280,31 @@
         </div>
       </div>
       <div class="card">
-        <strong>Beállítások</strong>
-        <div class="grid-2">
-          <label class="muted">Max pulzus (BPM)<br><input id="maxHrInput" type="number" value="185" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Célzóna (1–5)<br><select id="targetZoneSelect" style="width:100%;margin-top:4px;"><option value="1">Z1</option><option value="2" selected>Z2</option><option value="3">Z3</option><option value="4">Z4</option><option value="5">Z5</option></select></label>
+        <div class="row" style="justify-content:space-between;">
+          <strong>Automata élettani beállítások</strong>
+          <span class="pill ok">Automatikus</span>
+        </div>
+        <div class="muted">Nem szükséges kézzel megadnod: a rendszer az óra adatai és a cél alapján magától számolja a pulzustartományokat.</div>
+        <div class="block-row" style="margin-top:2px;">
+          <span class="muted" id="autoPhysioSummary">Becsült max. pulzus: 185 bpm (Auto) · Célzóna: Z2 (Aerob alap)</span>
+        </div>
+        <input id="maxHrInput" type="hidden" value="185">
+        <input id="targetZoneSelect" type="hidden" value="2">
+      </div>
+      <div class="card">
+        <strong>Célbeállítás (0% dőlés)</strong>
+        <div class="grid-3">
+          <label class="muted">Céltáv (km)<br><input id="goalKmInput" type="number" step="0.5" min="1" max="42.2" value="7.0" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Célidő (perc)<br><input id="goalMinInput" type="number" step="5" min="10" max="360" value="60" style="width:100%;margin-top:4px;"></label>
+          <label class="muted">Határidő<br><input id="goalDeadlineInput" type="date" value="2027-04-10" style="width:100%;margin-top:4px;"></label>
+        </div>
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted" id="goalPaceHint">Elvárt átlag: 7.0 km/h (8:34/km)</span>
+          <button class="mini-btn green" id="btnSaveGoal" type="button">Cél mentése és új terv</button>
+        </div>
+        <div class="block-row" id="goalFeasibilityRow" style="justify-content:space-between;">
+          <span class="muted" id="goalFeasibilityText">Becsült megvalósíthatóság: --% · Add meg és mentsd el a célt.</span>
+          <span class="pill" id="goalFeasibilityBadge">--%</span>
         </div>
       </div>
       <div class="card">
@@ -310,7 +331,10 @@
           <div class="row" id="logModeTabs"><button class="mini-btn active" data-mode="all">Összes</button><button class="mini-btn" data-mode="live">Csak éles</button></div>
           <div class="row"><button class="mini-btn" id="btnExportJson">Export JSON</button><button class="mini-btn" id="btnExportCsv">Export CSV</button><button class="mini-btn danger" id="btnClearLog">Napló ürítése</button></div>
         </div>
-        <div class="muted" id="logPeriodStatus">Időszak: aktív</div>
+        <div class="row" style="justify-content:space-between;">
+          <div class="muted" id="logPeriodStatus">Időszak: aktív</div>
+          <div class="pill" id="log7dSummaryPill">7 nap: 0.00 km · 0 futás · 00:00</div>
+        </div>
         <div class="grid-4">
           <div class="kpi"><div class="val" id="sumDist">0.00</div><div class="lbl">Táv (km)</div></div>
           <div class="kpi"><div class="val" id="sumTime">00:00</div><div class="lbl">Idő</div></div>
@@ -489,6 +513,17 @@
     function formatMMSS(sec) { const s = Math.max(0, Math.round(sec)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     function getZoneIndex(bpm, maxHr = state.maxHr) { const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p)); const i = cuts.findIndex(c => bpm <= c); return i === -1 ? 4 : i; }
     function zoneTargetBpm(zStr, maxHr = state.maxHr) { const z = Number(String(zStr || 'Z2').replace('Z', '')) || 2; return Math.round(maxHr * ({ 1: 0.56, 2: 0.66, 3: 0.76, 4: 0.86, 5: 0.95 }[z] || 0.66)); }
+    function getZoneBpmRange(zStr, maxHr = state.maxHr, restingHr = state.health?.restingHr) {
+      const zKey = String(zStr || 'Z2').toUpperCase();
+      const ranges = { Z1: [0.50, 0.60], Z2: [0.60, 0.70], Z3: [0.70, 0.80], Z4: [0.80, 0.90], Z5: [0.90, 1.00] };
+      const r = ranges[zKey] || ranges.Z2;
+      const rhr = Number(restingHr);
+      if (Number.isFinite(rhr) && rhr > 30 && rhr < maxHr - 20) {
+        const hrr = maxHr - rhr;
+        return { lo: Math.round(rhr + hrr * r[0]), hi: Math.round(rhr + hrr * r[1]), mode: 'HRR' };
+      }
+      return { lo: Math.round(maxHr * r[0]), hi: Math.round(maxHr * r[1]), mode: 'MAX' };
+    }
 
 
     // --- RunLink Planner Engine (1. tábla + IndexedDB napló + 0.5 km/h FTMS + 0% dőlés) ---
@@ -496,6 +531,27 @@
       const key = `runlink_goal_${encodeURIComponent((username || 'default').toLowerCase())}`;
       const saved = JSON.parse(localStorage.getItem(key) || 'null');
       return saved || { targetKm: 7.0, targetMinutes: 60, deadline: '2027-04-10', inclinePct: 0, speedStep: 0.5 };
+    }
+    function savePlannerGoal(goal) {
+      const key = `runlink_goal_${encodeURIComponent((activeUser || 'default').toLowerCase())}`;
+      const clean = {
+        targetKm: Math.max(1, Math.min(42.2, Number(goal.targetKm) || 7.0)),
+        targetMinutes: Math.max(10, Math.min(360, Math.round(Number(goal.targetMinutes) || 60))),
+        deadline: goal.deadline || '2027-04-10',
+        inclinePct: 0,
+        speedStep: 0.5
+      };
+      localStorage.setItem(key, JSON.stringify(clean));
+      return clean;
+    }
+    function syncGoalInputs() {
+      const g = getPlannerGoal(activeUser);
+      const kmEl = document.getElementById('goalKmInput');
+      const minEl = document.getElementById('goalMinInput');
+      const dateEl = document.getElementById('goalDeadlineInput');
+      if (kmEl && document.activeElement !== kmEl) kmEl.value = String(g.targetKm);
+      if (minEl && document.activeElement !== minEl) minEl.value = String(g.targetMinutes);
+      if (dateEl && document.activeElement !== dateEl) dateEl.value = String(g.deadline || '2027-04-10');
     }
     function snapSpeed05(v) {
       const n = Math.max(0.5, Math.min(16.0, Number(v) || 8.0));
@@ -674,19 +730,19 @@
       pill.classList.toggle('ok', isApproved);
       pill.classList.toggle('pending', !isApproved);
       meta.textContent = `${p.name || 'Reggeli javaslat'}${p.fetchedAt ? ` · ${p.fetchedAt}` : ''}${p.metaSummary ? ` — ${p.metaSummary}` : ''}`;
-      const zRanges = { Z1: [0.50, 0.60], Z2: [0.60, 0.70], Z3: [0.70, 0.80], Z4: [0.80, 0.90], Z5: [0.90, 1.00] };
+      syncGoalInputs();
       const totalMinAll = p.blocks.reduce((s, b) => s + (Number(b.min) || 5), 0);
       const totalKmAll = p.blocks.reduce((s, b) => s + ((Number(b.speed) || 8) * ((Number(b.min) || 5) / 60)), 0);
+      let hrModeLabel = 'Max HR';
       box.innerHTML = p.blocks.map((b, i) => {
         const zKey = String(b.zone || 'Z2').toUpperCase();
-        const r = zRanges[zKey] || zRanges.Z2;
-        const lo = Math.round((state.maxHr || 185) * r[0]);
-        const hi = Math.round((state.maxHr || 185) * r[1]);
+        const r = getZoneBpmRange(zKey, state.maxHr || 185, state.health?.restingHr);
+        hrModeLabel = r.mode === 'HRR' ? `Karvonen HRR (RHR ${state.health.restingHr})` : 'Max HR';
         const bMin = Number(b.min) || 5;
         const bSpd = Number(b.speed) || 8;
         const bKm = (bSpd * (bMin / 60)).toFixed(2);
-        return `<div class="block-row"><span><b>${i+1}. ${b.name || 'Blokk'}</b> — ${bMin}p · ${bSpd.toFixed(1)} km/h (${bKm} km) · ${zKey} (${lo}–${hi} bpm)</span></div>`;
-      }).join('') + `<div class="muted" style="margin-top:4px;"><b>Összesen:</b> ${totalMinAll} perc · ~${totalKmAll.toFixed(2)} km</div>`;
+        return `<div class="block-row"><span><b>${i+1}. ${b.name || 'Blokk'}</b> — ${bMin}p · ${bSpd.toFixed(1)} km/h (${bKm} km) · ${zKey} (${r.lo}–${r.hi} bpm)</span></div>`;
+      }).join('') + `<div class="muted" style="margin-top:4px;"><b>Összesen:</b> ${totalMinAll} perc · ~${totalKmAll.toFixed(2)} km · Zóna: ${hrModeLabel}</div>`;
       btn.disabled = false;
     }
 
@@ -944,6 +1000,16 @@
       state.lastHrCtrlAt = now; sendTargetSpeedKmh(nextSpeed);
     }
 
+    
+    function updateAutoPhysioSummary() {
+      const el = document.getElementById('autoPhysioSummary');
+      if (!el) return;
+      const zNames = { 1: 'Z1 (Regeneráló)', 2: 'Z2 (Aerob alap)', 3: 'Z3 (Tempó)', 4: 'Z4 (Küszöb)', 5: 'Z5 (Max)' };
+      const zLabel = zNames[state.targetZone] || `Z${state.targetZone}`;
+      const rhr = Number(state.health?.restingHr);
+      const srcNote = (Number.isFinite(rhr) && rhr > 30) ? `Garmin/HRR · RHR ${rhr}` : 'Auto';
+      el.textContent = `Becsült max. pulzus: ${state.maxHr} bpm (${srcNote}) · Célzóna: ${zLabel}`;
+    }
     function renderHrZones(bpm, maxHr = state.maxHr) {
       state.bpm = bpm; const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p)), names = ['Z1 · Bemelegítés', 'Z2 · Aerob alap', 'Z3 · Tempó', 'Z4 · Küszöb', 'Z5 · Max'];
       const minBpm = Math.round(maxHr * 0.5), valid = typeof bpm === 'number' && bpm > 0, pct = valid ? ((Math.max(minBpm, Math.min(maxHr, bpm)) - minBpm) / (maxHr - minBpm)) * 100 : 0;
@@ -959,6 +1025,7 @@
       document.getElementById('hrHeroBox').classList.toggle('zone-alert-blink', alertActive);
       document.getElementById('zoneAlert').textContent = !alertActive ? '' : (currentZ < state.targetZone ? `ALACSONY PULZUS: Z${currentZ} (cél: Z${state.targetZone})` : `MAGAS PULZUS: Z${currentZ} (cél: Z${state.targetZone})`);
       if (document.getElementById('view-health')?.classList.contains('active')) renderHealthView();
+      if (typeof updateAutoPhysioSummary === 'function') updateAutoPhysioSummary();
       if (valid) applyHrAutoControl(currentZ);
     }
 
@@ -1027,9 +1094,89 @@
     document.getElementById('btnAddBlock').onclick = () => { const item = { name: document.getElementById('blockName').value.trim() || 'Egyedi blokk', min: Math.max(1, Number(document.getElementById('blockMin').value) || 5), speed: Math.max(1, Number(document.getElementById('blockSpeed').value) || 10), zone: document.getElementById('blockZone').value }; if (state.editingBlockIdx !== null) { state.blocks[state.editingBlockIdx] = item; resetBlockEditor(); } else state.blocks.push(item); renderBlocks(); };
     document.getElementById('btnLoadPreset').onclick = () => { const k = document.getElementById('simPresetSelect').value; state.blocks = (PRESETS[k] || PRESETS.base).map(b => ({ ...b })); renderBlocks(); resetSessionCounters('sablon: ' + k); };
 
-    document.getElementById('btnApproveProposedPlan').onclick = () => { const p = state.proposedPlan; if (!p || !Array.isArray(p.blocks) || !p.blocks.length) return; state.blocks = p.blocks.map(b => ({ name: b.name || 'Blokk', min: Math.max(1, Number(b.min) || 5), speed: Math.max(0.5, Number(b.speed) || 8), zone: b.zone || 'Z2' })); document.getElementById('planNameInput').value = p.name || 'Reggeli jóváhagyott terv'; p.approved = true; persistUserState(); renderBlocks(); renderProposedPlan(); resetSessionCounters('reggeli terv jóváhagyva'); };
+    document.getElementById('btnApproveProposedPlan').onclick = () => { const p = state.proposedPlan; if (!p || !Array.isArray(p.blocks) || !p.blocks.length) return; state.blocks = p.blocks.map(b => ({ name: b.name || 'Blokk', min: Math.max(1, Number(b.min) || 5), speed: Math.max(0.5, Number(b.speed) || 8), zone: b.zone || 'Z2' })); document.getElementById('planNameInput').value = p.name || 'Reggeli jóváhagyott terv'; p.approved = true; persistUserState(); renderBlocks(); renderProposedPlan(); resetSessionCounters('reggeli terv jóváhagyva'); const liveBtn = document.querySelector('.nav button[data-view="live"]'); if (liveBtn) liveBtn.click(); };
     document.getElementById('btnExportApprovedForWatch').onclick = () => downloadFile(`runlink-${activeUser || 'user'}-plan.json`, JSON.stringify({ user: activeUser, exportedAt: new Date().toISOString(), maxHr: state.maxHr, blocks: state.blocks }, null, 2), 'application/json');
     document.getElementById('btnGenerateProposal').onclick = () => generatePlannerProposal(true);
+    function estimateGoalFeasibility(goal) {
+      const km = Math.max(1, Number(goal.targetKm) || 7);
+      const mins = Math.max(10, Number(goal.targetMinutes) || 60);
+      const reqKmh = km / (mins / 60);
+      const now = new Date();
+      const deadline = new Date(goal.deadline || '2027-04-10');
+      const daysLeft = Math.max(1, (deadline - now) / (24 * 3600 * 1000));
+      const weeksLeft = daysLeft / 7;
+
+      const runs = cachedRuns || [];
+      const bestKm = Math.max(3.0, ...runs.map(r => Number(r.distanceKm) || 0));
+      const speeds = runs.map(r => Number(r.avgSpeed) || 0).filter(v => v >= 5.0 && v <= 16.0);
+      const baseKmh = speeds.length ? (speeds.reduce((a, b) => a + b, 0) / speeds.length) : 7.5;
+      const rec = computeRecoveryScore(state.health, computeLocalLoad7d(runs));
+
+      let score = 78;
+      // 1) Sebesség-igény a jelenlegi átlaghoz képest (0% dőlés, sík futópad)
+      const speedRatio = reqKmh / Math.max(4.0, baseKmh);
+      if (speedRatio <= 1.0) score += 12;
+      else if (speedRatio <= 1.15) score += 4;
+      else if (speedRatio <= 1.35) score -= 12;
+      else score -= Math.min(40, Math.round((speedRatio - 1.35) * 55));
+
+      // 2) Táv-ugrás a eddigi legjobb futáshoz képest
+      const distGap = Math.max(0, km - bestKm);
+      score -= Math.min(22, Math.round(distGap * 4));
+
+      // 3) Időkeret a határidőig (hetek)
+      if (weeksLeft >= 10) score += 8;
+      else if (weeksLeft >= 4) score += 2;
+      else if (distGap > 1.5 || speedRatio > 1.15) score -= 18;
+
+      // 4) Készültségi / regenerációs hatás
+      score += Math.round((rec.score - 65) * 0.25);
+
+      const pct = Math.max(5, Math.min(99, Math.round(score)));
+      let note = 'reális, fokozatos építéssel tartós';
+      if (pct < 45) note = 'feszes / túlterhelés-kockázat a határidőig';
+      else if (pct < 70) note = 'kihívás, fegyelmezett Z2-vel elérhető';
+      return { pct, reqKmh, weeksLeft: Math.round(weeksLeft), note };
+    }
+    function renderGoalFeasibility(goal, savedNow = false) {
+      const g = goal || getPlannerGoal(activeUser);
+      const est = estimateGoalFeasibility(g);
+      const txt = document.getElementById('goalFeasibilityText');
+      const badge = document.getElementById('goalFeasibilityBadge');
+      if (txt) {
+        const prefix = savedNow ? 'Mentve · ' : '';
+        txt.textContent = `${prefix}Becsült megvalósíthatóság: ${est.pct}% (${est.note} · ${est.weeksLeft} hét)`;
+      }
+      if (badge) {
+        badge.textContent = `${est.pct}%`;
+        badge.classList.remove('ok', 'pending');
+        if (est.pct >= 70) badge.classList.add('ok');
+        else if (est.pct >= 45) badge.classList.add('pending');
+      }
+    }
+    function refreshGoalHint() {
+      const km = Math.max(1, Number(document.getElementById('goalKmInput')?.value) || 7);
+      const mins = Math.max(10, Number(document.getElementById('goalMinInput')?.value) || 60);
+      const kmh = (km / (mins / 60)).toFixed(1);
+      const el = document.getElementById('goalPaceHint');
+      if (el) el.textContent = `Elvárt átlag: ${kmh} km/h (${formatPace(Number(kmh))}/km)`;
+    }
+    ['goalKmInput', 'goalMinInput'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', refreshGoalHint); });
+    const btnSaveGoal = document.getElementById('btnSaveGoal');
+    if (btnSaveGoal) {
+      btnSaveGoal.onclick = () => {
+        const saved = savePlannerGoal({
+          targetKm: document.getElementById('goalKmInput')?.value,
+          targetMinutes: document.getElementById('goalMinInput')?.value,
+          deadline: document.getElementById('goalDeadlineInput')?.value
+        });
+        refreshGoalHint();
+        renderGoalFeasibility(saved, true);
+        generatePlannerProposal(true);
+        logSvc(`Cél mentve: ${saved.targetKm} km / ${saved.targetMinutes}p (${saved.deadline}).`);
+      };
+    }
+    renderGoalFeasibility(getPlannerGoal(activeUser), false);
 
     document.getElementById('btnCooldownMinus').onclick = () => { state.hrCooldownMs = Math.max(4000, state.hrCooldownMs - 2000); updateTuneUi(); };
     document.getElementById('btnCooldownPlus').onclick = () => { state.hrCooldownMs = Math.min(30000, state.hrCooldownMs + 2000); updateTuneUi(); };
@@ -1094,6 +1241,9 @@
     function csvCell(v) { return `"${String(v ?? '').replaceAll('"', '""')}"`; }
     function renderLogAnalytics() {
       const modeRuns = logMode === 'live' ? cachedRuns.filter(r => !r.isSim) : cachedRuns, nowKey = getPeriodKey(new Date(), logRange), filtered = modeRuns.filter(r => getPeriodKey(new Date(r.timestamp || r.date || Date.now()), logRange) === nowKey);
+      const load7d = computeLocalLoad7d(modeRuns);
+      const pill7d = document.getElementById('log7dSummaryPill');
+      if (pill7d) pill7d.textContent = `7 nap: ${load7d.km7d.toFixed(2)} km · ${load7d.count7d} futás · ${formatMMSS(load7d.min7d * 60)}`;
       const periodRuns = filtered.length ? filtered : [], metricsList = modeRuns.map(r => ({ run: r, m: computeRunMetrics(r) })), periodM = periodRuns.map(r => computeRunMetrics(r));
       const tKm = periodM.reduce((a, x) => a + x.totalKm, 0), tSec = periodM.reduce((a, x) => a + x.totalSec, 0), tKcal = periodRuns.reduce((a, r) => a + (Number(r.kcal) || 0), 0);
       document.getElementById('logPeriodStatus').textContent = filtered.length ? `Időszak (${nowKey}): ${filtered.length} futás` : `Időszak (${nowKey}): nincs rögzített futás (alább a teljes napló)`;
