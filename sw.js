@@ -1,4 +1,4 @@
-const CACHE_NAME = "runlink-pro-v2.17-priority-physio";
+const CACHE_NAME = "runlink-pro-v2.17.2-physio-in-health";
 const ASSETS = ["./", "./index.html"];
 
 self.addEventListener("install", (event) => {
