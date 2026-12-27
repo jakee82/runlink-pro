@@ -1,4 +1,4 @@
-const CACHE_NAME = "runlink-pro-v2.17.4-adv-toggle";
+const CACHE_NAME = "runlink-pro-v2.17.5-feasibility";
 const ASSETS = ["./", "./index.html"];
 
 self.addEventListener("install", (event) => {
