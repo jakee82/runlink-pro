@@ -16,7 +16,9 @@
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 9px 12px; }
     .pills { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
     .pill { background: #0d1118; border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; }
-    .pill.ok { border-color: var(--green); color: #86efac; }
+    .pill.ok { border-color: var(--green); color: #86efac; background: rgba(31, 157, 85, 0.22); }
+    .pill.pending { border-color: #d97706; color: #fbbf24; background: rgba(180, 83, 9, 0.22); }
+    .plan-warn-ico { color: #f59e0b; margin-right: 6px; font-weight: 800; }
     .view { display: none; gap: 10px; }
     .view.active { display: grid; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
@@ -266,7 +268,7 @@
     <section class="view" id="view-plan">
       <div class="card">
         <div class="row" style="justify-content:space-between;">
-          <strong id="proposedPlanTitle">Javasolt terv (jóváhagyásra vár)</strong>
+          <strong id="proposedPlanTitle"><span class="plan-warn-ico">⚠</span>Javasolt terv</strong>
           <span class="pill" id="proposedPlanPill">Nincs új javaslat</span>
         </div>
         <div class="muted" id="proposedPlanMeta">A reggeli adatok alapján készült terv csak jóváhagyás után kerül a futópadra.</div>
@@ -664,9 +666,13 @@
     }
 
     function renderProposedPlan() {
-      const p = state.proposedPlan, pill = document.getElementById('proposedPlanPill'), meta = document.getElementById('proposedPlanMeta'), box = document.getElementById('proposedPlanBlocks'), btn = document.getElementById('btnApproveProposedPlan');
-      if (!p || !Array.isArray(p.blocks) || !p.blocks.length) { pill.textContent = 'Nincs új javaslat'; pill.classList.remove('ok'); meta.textContent = 'A reggeli JSON-importtal betöltött javasolt terv itt jelenik meg jóváhagyásra.'; box.innerHTML = ''; btn.disabled = true; return; }
-      pill.textContent = p.approved ? 'Jóváhagyva' : 'Jóváhagyásra vár'; pill.classList.toggle('ok', Boolean(p.approved));
+      const p = state.proposedPlan, titleEl = document.getElementById('proposedPlanTitle'), pill = document.getElementById('proposedPlanPill'), meta = document.getElementById('proposedPlanMeta'), box = document.getElementById('proposedPlanBlocks'), btn = document.getElementById('btnApproveProposedPlan');
+      if (!p || !Array.isArray(p.blocks) || !p.blocks.length) { titleEl.innerHTML = 'Javasolt terv'; pill.textContent = 'Nincs új javaslat'; pill.classList.remove('ok', 'pending'); meta.textContent = 'A reggeli JSON-importtal betöltött javasolt terv itt jelenik meg jóváhagyásra.'; box.innerHTML = ''; btn.disabled = true; return; }
+      const isApproved = Boolean(p.approved);
+      titleEl.innerHTML = isApproved ? 'Javasolt terv' : '<span class="plan-warn-ico">⚠</span>Javasolt terv';
+      pill.textContent = isApproved ? 'Jóváhagyott' : 'Jóváhagyásra vár';
+      pill.classList.toggle('ok', isApproved);
+      pill.classList.toggle('pending', !isApproved);
       meta.textContent = `${p.name || 'Reggeli javaslat'}${p.fetchedAt ? ` · ${p.fetchedAt}` : ''}${p.metaSummary ? ` — ${p.metaSummary}` : ''}`;
       const zRanges = { Z1: [0.50, 0.60], Z2: [0.60, 0.70], Z3: [0.70, 0.80], Z4: [0.80, 0.90], Z5: [0.90, 1.00] };
       const totalMinAll = p.blocks.reduce((s, b) => s + (Number(b.min) || 5), 0);
