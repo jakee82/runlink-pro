@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RunLink Pro v2.17.2</title>
+  <title>RunLink Pro v2.17.3</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
@@ -73,7 +73,7 @@
     .plan-bar { width: 100%; border-radius: 8px 8px 4px 4px; position: relative; overflow: hidden; border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease; display: flex; align-items: center; justify-content: center; }
     .plan-bar.done { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #4ade80; }
     .plan-bar.active { background: #1e293b; border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
-    .plan-bar-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #38bdf8, #0284c7); transition: height .35s ease; }
+    .plan-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0%; background: linear-gradient(90deg, #38bdf8, #0284c7); transition: width .35s ease; }
     .plan-bar-speed { position: relative; z-index: 2; font-size: 13px; font-weight: 800; color: #ffffff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); pointer-events: none; }
     .plan-col-top { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
     .plan-col-meta { text-align: center; font-size: 11px; color: var(--muted); }
@@ -131,7 +131,7 @@
   <div class="app">
     <div class="topbar">
       <div class="row" style="gap:8px;">
-        <strong>RunLink Pro v2.17.2</strong>
+        <strong>RunLink Pro v2.17.3</strong>
         <button class="mini-btn" id="btnSwitchUser">Profil: --</button>
       </div>
       <div class="pills">
@@ -1098,9 +1098,23 @@
       const container = document.getElementById('planColumns'); if (!state.blocks.length) { container.innerHTML = '<div class="muted">Nincs blokk.</div>'; return; }
       const maxSpeed = Math.max(14, ...state.blocks.map(b => Number(b.speed) || 8)); let totalSec = 0, doneSec = 0;
       container.innerHTML = state.blocks.map((blk, i) => {
-        const blkSec = Math.max(60, (Number(blk.min) || 1) * 60); totalSec += blkSec; const speed = Number(blk.speed) || 8, h = Math.max(22, Math.min(100, Math.round((speed / maxSpeed) * 100)));
-        let cls = 'todo', fill = 0; if (i < state.blockIdx) { cls = 'done'; fill = 100; doneSec += blkSec; } else if (i === state.blockIdx) { cls = 'active'; fill = Math.max(0, Math.min(100, Math.round((state.blockElapsedSec / blkSec) * 100))); doneSec += Math.min(blkSec, state.blockElapsedSec); }
-        return `<div class="plan-col"><div class="plan-col-top">${blk.zone} · ${blk.min}p</div><div class="plan-bar-slot"><div class="plan-bar ${cls}" style="height:${h}%;">${cls === 'active' ? `<div class="plan-bar-fill" style="height:${fill}%;"></div>` : ''}<span class="plan-bar-speed">${speed.toFixed(1)}</span></div></div><div class="plan-col-meta">km/h</div></div>`;
+        const blkSec = Math.max(60, (Number(blk.min) || 1) * 60); totalSec += blkSec;
+        const speed = Number(blk.speed) || 8;
+        const blkTargetKm = speed * (blkSec / 3600);
+        const h = Math.max(22, Math.min(100, Math.round((speed / maxSpeed) * 100)));
+        let cls = 'todo', fill = 0;
+        if (i < state.blockIdx) {
+          cls = 'done'; fill = 100; doneSec += blkSec;
+        } else if (i === state.blockIdx) {
+          cls = 'active';
+          const timePct = Math.max(0, Math.min(1, state.blockElapsedSec / blkSec));
+          const liveSpd = Number(state.speed) || 0;
+          const distPct = (blkTargetKm > 0 && liveSpd > 0.2) ? Math.max(0, Math.min(1, (liveSpd * (state.blockElapsedSec / 3600)) / blkTargetKm)) : timePct;
+          const ratio = state.ftmsDataReceived ? (timePct * 0.5 + distPct * 0.5) : timePct;
+          fill = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+          doneSec += Math.min(blkSec, state.blockElapsedSec);
+        }
+        return `<div class="plan-col"><div class="plan-col-top">${blk.zone} · ${blk.min}p</div><div class="plan-bar-slot"><div class="plan-bar ${cls}" style="height:${h}%;">${cls === 'active' ? `<div class="plan-bar-fill" style="width:${fill}%;"></div>` : ''}<span class="plan-bar-speed">${speed.toFixed(1)}</span></div></div><div class="plan-col-meta">km/h</div></div>`;
       }).join('');
       const activeBlk = state.blocks[state.blockIdx] || state.blocks[0], activeSec = Math.max(60, (Number(activeBlk.min) || 1) * 60);
       document.getElementById('activeBlockTitle').textContent = `Edzésterv · ${activeBlk.name} (${activeBlk.zone})`; document.getElementById('activeBlockLeft').textContent = `Hátra: ${formatMMSS(Math.max(0, activeSec - state.blockElapsedSec))}`;
