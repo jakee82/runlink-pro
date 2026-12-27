@@ -272,6 +272,7 @@
         <div class="muted" id="proposedPlanMeta">A reggeli adatok alapján készült terv csak jóváhagyás után kerül a futópadra.</div>
         <div id="proposedPlanBlocks"></div>
         <div class="row">
+          <button id="btnGenerateProposal" type="button">Terv generálása most</button>
           <button class="green" id="btnApproveProposedPlan">Jóváhagyás és betöltés a padra</button>
           <button class="mini-btn" id="btnExportApprovedForWatch">Export órára (JSON)</button>
         </div>
@@ -454,7 +455,7 @@
       state.savedPlans = Array.isArray(raw.savedPlans) && raw.savedPlans.length ? raw.savedPlans : [{ id: 'default-base', name: 'Alap Z2 edzés', blocks: PRESETS.base.slice() }];
       state.activePlanId = state.savedPlans[0].id;
       resetSessionCounters('');
-      renderBlocks(); renderProposedPlan(); renderHrZones(null, state.maxHr); renderHealthView(); renderLogs();
+      renderBlocks(); renderProposedPlan(); renderHrZones(null, state.maxHr); renderHealthView(); renderLogs(); setTimeout(() => generatePlannerProposal(false), 120);
     }
     function persistUserState() {
       if (!activeUser) return;
@@ -487,11 +488,186 @@
     function getZoneIndex(bpm, maxHr = state.maxHr) { const cuts = [0.60, 0.70, 0.80, 0.90, 1.0].map(p => Math.round(maxHr * p)); const i = cuts.findIndex(c => bpm <= c); return i === -1 ? 4 : i; }
     function zoneTargetBpm(zStr, maxHr = state.maxHr) { const z = Number(String(zStr || 'Z2').replace('Z', '')) || 2; return Math.round(maxHr * ({ 1: 0.56, 2: 0.66, 3: 0.76, 4: 0.86, 5: 0.95 }[z] || 0.66)); }
 
+
+    // --- RunLink Planner Engine (1. tábla + IndexedDB napló + 0.5 km/h FTMS + 0% dőlés) ---
+    function getPlannerGoal(username) {
+      const key = `runlink_goal_${encodeURIComponent((username || 'default').toLowerCase())}`;
+      const saved = JSON.parse(localStorage.getItem(key) || 'null');
+      return saved || { targetKm: 7.0, targetMinutes: 60, deadline: '2027-04-10', inclinePct: 0, speedStep: 0.5 };
+    }
+    function snapSpeed05(v) {
+      const n = Math.max(0.5, Math.min(16.0, Number(v) || 8.0));
+      return Math.round(n * 2) / 2;
+    }
+    function computeLocalLoad7d(runs) {
+      const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
+      const recent = (runs || []).filter(r => (Number(r.timestamp) || 0) >= cutoff);
+      const km7d = recent.reduce((s, r) => s + (Number(r.distanceKm) || 0), 0);
+      const sec7d = recent.reduce((s, r) => s + (Number(r.durationSec) || 0), 0);
+      return { km7d: Number(km7d.toFixed(2)), min7d: Math.round(sec7d / 60), count7d: recent.length };
+    }
+    function computeRecoveryScore(health, localLoad) {
+      const h = health || {};
+      const missing = [];
+      let score = 65;
+      let reasons = [];
+
+      // Body Battery (0-100)
+      if (h.bodyBattery != null && h.bodyBattery !== '') {
+        const bb = Number(h.bodyBattery);
+        if (bb >= 75) { score += 10; reasons.push(`BB ${bb}`); }
+        else if (bb >= 50) { score += 2; reasons.push(`BB ${bb}`); }
+        else if (bb >= 35) { score -= 12; reasons.push(`alacsony BB ${bb}`); }
+        else { score -= 24; reasons.push(`nagyon alacsony BB ${bb}`); }
+      } else missing.push('Body Battery');
+
+      // Sleep score / hours
+      if (h.sleepScore != null && h.sleepScore !== '') {
+        const ss = Number(h.sleepScore);
+        if (ss >= 80) { score += 8; reasons.push(`alvás ${ss}`); }
+        else if (ss >= 65) { score += 1; }
+        else { score -= 14; reasons.push(`gyenge alvás ${ss}`); }
+      } else if (h.sleepHours != null && h.sleepHours !== '') {
+        const sh = Number(h.sleepHours);
+        if (sh >= 7.5) score += 6;
+        else if (sh < 6.0) score -= 14;
+      } else missing.push('Alvás');
+
+      // HRV + HRV status
+      const hrvStatus = String(h.hrvStatus || '').toUpperCase();
+      if (hrvStatus.includes('UNBAL') || hrvStatus.includes('ELTÉR') || hrvStatus.includes('LOW') || hrvStatus.includes('POOR')) {
+        score -= 16;
+        reasons.push('HRV eltérő');
+      } else if (h.hrv != null && h.hrv !== '') {
+        const hrv = Number(h.hrv);
+        if (hrv >= 55) score += 6;
+        else if (hrv < 35) score -= 10;
+      } else missing.push('HRV');
+
+      // Stress
+      if (h.stress != null && h.stress !== '') {
+        const st = Number(h.stress);
+        if (st <= 30) score += 5;
+        else if (st >= 55) { score -= 12; reasons.push(`magas stressz ${st}`); }
+      }
+
+      // Resting HR
+      if (h.restingHr != null && h.restingHr !== '') {
+        const rhr = Number(h.restingHr);
+        if (rhr >= 72) { score -= 10; reasons.push(`magas RHR ${rhr}`); }
+      }
+
+      // Local 7d load sanity check (0% incline indoor guard)
+      if (localLoad && localLoad.km7d > 32) {
+        score -= 10;
+        reasons.push(`7n táv ${localLoad.km7d} km`);
+      }
+
+      score = Math.max(15, Math.min(98, Math.round(score)));
+      const band = score >= 72 ? 'GREEN' : (score >= 48 ? 'YELLOW' : 'RED');
+      const confidence = missing.length === 0 ? 'MAGAS' : (missing.length <= 2 ? 'KÖZEPES' : 'ALACSONY');
+      return { score, band, confidence, missing, reasons };
+    }
+
+    function buildProposedPlanFromData(health, runs, blocks) {
+      const goal = getPlannerGoal(activeUser);
+      const localLoad = computeLocalLoad7d(runs);
+      const rec = computeRecoveryScore(health, localLoad);
+      const now = new Date();
+      const deadline = new Date(goal.deadline || '2027-04-10');
+      const weeksLeft = Math.max(1, Math.ceil((deadline - now) / (7 * 24 * 3600 * 1000)));
+      const bestKm = Math.max(3.0, ...(runs || []).map(r => Number(r.distanceKm) || 0));
+      const gapKm = Math.max(0, goal.targetKm - bestKm);
+
+      // Base comfortable speed from recent runs or current plan
+      const speeds = (runs || []).map(r => Number(r.avgSpeed) || 0).filter(v => v >= 6.0 && v <= 15.0);
+      const avgRecentSpeed = speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : (Number(blocks?.[1]?.speed) || 8.0);
+      let cruise = snapSpeed05(avgRecentSpeed);
+
+      let mode = 'BASE_ENDURANCE';
+      let totalMin = 30;
+      let speedDelta = 0;
+
+      if (rec.band === 'RED') {
+        mode = 'RECOVERY_WALK';
+        totalMin = 25;
+        speedDelta = -1.0;
+      } else if (rec.band === 'YELLOW') {
+        mode = 'STEADY_AEROBIC';
+        totalMin = 32;
+        speedDelta = 0;
+      } else {
+        // GREEN: progressive endurance toward 7 km / 60 min (7.0 km/h avg, 0% incline)
+        if (gapKm > 2.5 && weeksLeft >= 4) {
+          mode = 'PROGRESSIVE_BUILD';
+          totalMin = 40;
+          speedDelta = 0.5;
+        } else {
+          mode = 'THRESHOLD_AEROBIC';
+          totalMin = 35;
+          speedDelta = 0.5;
+        }
+      }
+
+      const mainSpeed = snapSpeed05(cruise + speedDelta);
+      const warmSpeed = snapSpeed05(Math.max(5.5, mainSpeed - 1.5));
+      const coolSpeed = snapSpeed05(Math.max(5.0, mainSpeed - 2.0));
+
+      let planBlocks;
+      if (mode === 'RECOVERY_WALK') {
+        planBlocks = [
+          { name: 'Regeneráló séta', min: 15, speed: snapSpeed05(Math.min(6.0, warmSpeed)), zone: 'Z1' },
+          { name: 'Könnyű átmozgató', min: 10, speed: snapSpeed05(Math.min(6.5, mainSpeed)), zone: 'Z1' }
+        ];
+      } else if (mode === 'PROGRESSIVE_BUILD') {
+        const mainMin = Math.max(15, totalMin - 12);
+        planBlocks = [
+          { name: 'Bemelegítés (0%)', min: 6, speed: warmSpeed, zone: 'Z1' },
+          { name: 'Z2 alap (0%)', min: Math.round(mainMin * 0.65), speed: mainSpeed, zone: 'Z2' },
+          { name: 'Kitartás blokk', min: Math.max(5, mainMin - Math.round(mainMin * 0.65)), speed: snapSpeed05(mainSpeed + 0.5), zone: 'Z2' },
+          { name: 'Levezetés', min: 6, speed: coolSpeed, zone: 'Z1' }
+        ];
+      } else {
+        const mainMin = Math.max(12, totalMin - 10);
+        planBlocks = [
+          { name: 'Bemelegítés (0%)', min: 5, speed: warmSpeed, zone: 'Z1' },
+          { name: 'Aerob alap (0%)', min: mainMin, speed: mainSpeed, zone: 'Z2' },
+          { name: 'Levezetés', min: 5, speed: coolSpeed, zone: 'Z1' }
+        ];
+      }
+
+      const estKm = planBlocks.reduce((s, b) => s + (Number(b.speed) * (Number(b.min) / 60)), 0);
+      const summary = [
+        `Készültség: ${rec.score}/100 (${rec.band}, bizalom: ${rec.confidence})`,
+        `7n napló: ${localLoad.km7d} km (${localLoad.count7d} futás) · Cél: ${goal.targetKm} km/${goal.targetMinutes}p (${weeksLeft} hét)`,
+        `Becsült táv: ${estKm.toFixed(2)} km · 0.5 km/h FTMS lépésköz · 0% dőlés`,
+        rec.reasons.length ? `Jegek: ${rec.reasons.join(', ')}` : 'Kiegyensúlyozott bemenet',
+        rec.missing.length ? `Hiányzó (kézzel pótolható): ${rec.missing.join(', ')}` : ''
+      ].filter(Boolean).join(' · ');
+
+      return {
+        name: `Planner · ${mode.replace('_', ' ')}`,
+        fetchedAt: new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }),
+        approved: false,
+        metaSummary: summary,
+        blocks: planBlocks
+      };
+    }
+
+    async function generatePlannerProposal(showToast = false) {
+      if (!activeUser) return;
+      const runs = await getRuns().catch(() => cachedRuns || []);
+      state.proposedPlan = buildProposedPlanFromData(state.health, runs, state.blocks);
+      persistUserState();
+      renderProposedPlan();
+      if (showToast) logSvc('Tervezőmotor: új javaslat frissítve az 1. tábla + napló alapján.');
+    }
+
     function renderProposedPlan() {
       const p = state.proposedPlan, pill = document.getElementById('proposedPlanPill'), meta = document.getElementById('proposedPlanMeta'), box = document.getElementById('proposedPlanBlocks'), btn = document.getElementById('btnApproveProposedPlan');
       if (!p || !Array.isArray(p.blocks) || !p.blocks.length) { pill.textContent = 'Nincs új javaslat'; pill.classList.remove('ok'); meta.textContent = 'A reggeli JSON-importtal betöltött javasolt terv itt jelenik meg jóváhagyásra.'; box.innerHTML = ''; btn.disabled = true; return; }
       pill.textContent = p.approved ? 'Jóváhagyva' : 'Jóváhagyásra vár'; pill.classList.toggle('ok', Boolean(p.approved));
-      meta.textContent = `${p.name || 'Reggeli javaslat'}${p.fetchedAt ? ` · ${p.fetchedAt}` : ''}`;
+      meta.textContent = `${p.name || 'Reggeli javaslat'}${p.fetchedAt ? ` · ${p.fetchedAt}` : ''}${p.metaSummary ? ` — ${p.metaSummary}` : ''}`;
       box.innerHTML = p.blocks.map((b, i) => `<div class="block-row"><span><b>${i+1}. ${b.name || 'Blokk'}</b> — ${Number(b.min)||5}p · ${Number(b.speed||8).toFixed(1)} km/h · ${b.zone || 'Z2'}</span></div>`).join('');
       btn.disabled = false;
     }
@@ -700,6 +876,7 @@
       state.manualEdit = { active: false, draft: null, snapshotBefore: null, syncedKeys: [] };
       persistUserState();
       renderHealthView();
+      generatePlannerProposal(true);
     }
 
     function cancelManualHealthEdit() {
@@ -834,6 +1011,7 @@
 
     document.getElementById('btnApproveProposedPlan').onclick = () => { const p = state.proposedPlan; if (!p || !Array.isArray(p.blocks) || !p.blocks.length) return; state.blocks = p.blocks.map(b => ({ name: b.name || 'Blokk', min: Math.max(1, Number(b.min) || 5), speed: Math.max(0.5, Number(b.speed) || 8), zone: b.zone || 'Z2' })); document.getElementById('planNameInput').value = p.name || 'Reggeli jóváhagyott terv'; p.approved = true; persistUserState(); renderBlocks(); renderProposedPlan(); resetSessionCounters('reggeli terv jóváhagyva'); };
     document.getElementById('btnExportApprovedForWatch').onclick = () => downloadFile(`runlink-${activeUser || 'user'}-plan.json`, JSON.stringify({ user: activeUser, exportedAt: new Date().toISOString(), maxHr: state.maxHr, blocks: state.blocks }, null, 2), 'application/json');
+    document.getElementById('btnGenerateProposal').onclick = () => generatePlannerProposal(true);
 
     document.getElementById('btnCooldownMinus').onclick = () => { state.hrCooldownMs = Math.max(4000, state.hrCooldownMs - 2000); updateTuneUi(); };
     document.getElementById('btnCooldownPlus').onclick = () => { state.hrCooldownMs = Math.min(30000, state.hrCooldownMs + 2000); updateTuneUi(); };
@@ -974,6 +1152,7 @@
 
       saveToProfile(patch);
       if (typeof renderHealthView === "function") renderHealthView();
+      if (typeof generatePlannerProposal === "function") generatePlannerProposal(false);
     }
 
     async function syncGarminHealth(date = todayIso(), force = true) {
