@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RunLink Pro v2.17.3</title>
+  <title>RunLink Pro v2.17.4</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
@@ -125,13 +125,22 @@
     button.btn-manual-active { background: var(--green); border-color: #22c55e; color: #ffffff; }
     .pill.source-sync { border-color: #14b8a6; color: #5eead4; background: rgba(13, 148, 136, 0.18); }
     .pill.source-manual { border-color: #22c55e; color: #86efac; background: rgba(31, 157, 85, 0.18); }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: #334155; border-radius: 999px; transition: background .2s ease; border: 1px solid #475569; }
+    .slider::before { position: absolute; content: ""; height: 20px; width: 20px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: transform .2s ease; }
+    .switch input:checked + .slider { background: #1f9d55; border-color: #22c55e; }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+    .adv-controls { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); display: grid; gap: 8px; transition: opacity .2s ease; }
+    .adv-controls.disabled { opacity: 0.42; pointer-events: none; }
   </style>
 </head>
 <body>
   <div class="app">
     <div class="topbar">
       <div class="row" style="gap:8px;">
-        <strong>RunLink Pro v2.17.3</strong>
+        <strong>RunLink Pro v2.17.4</strong>
         <button class="mini-btn" id="btnSwitchUser">Profil: --</button>
       </div>
       <div class="pills">
@@ -314,6 +323,34 @@
         <div class="block-row" id="goalFeasibilityRow" style="justify-content:space-between;">
           <span class="muted" id="goalFeasibilityText">Becsült megvalósíthatóság: --% · Add meg és mentsd el a célt.</span>
           <span class="pill" id="goalFeasibilityBadge">--%</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="switch-row">
+          <div>
+            <strong>Bővített tervező (opcionális)</strong>
+            <div class="muted">Kikapcsolva az eredeti, konzervatív logika fut. Bekapcsolva állítható a heti km-limit, a hosszabb GREEN blokk és az aktív sebesség-szűrés.</div>
+          </div>
+          <label class="switch" title="Bővített tervező be/ki">
+            <input type="checkbox" id="advPlannerToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="adv-controls disabled" id="advPlannerControls">
+          <div class="grid-3">
+            <label class="muted">7 napos km-limit<br><input id="advWeeklyKmLimit" type="number" step="1" min="20" max="120" value="42" style="width:100%;margin-top:4px;"></label>
+            <label class="muted">GREEN hossz (perc)<br><input id="advGreenMin" type="number" step="5" min="30" max="90" value="45" style="width:100%;margin-top:4px;"></label>
+            <label class="muted">Alapsebesség forrás<br>
+              <select id="advSpeedFilter" style="width:100%;margin-top:4px;">
+                <option value="active">Aktív (&gt; 5 km/h)</option>
+                <option value="avg">Összes átlag</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted" id="advPlannerStatus">Állapot: kikapcsolva (eredeti terv logika aktív)</span>
+            <button class="mini-btn green" id="btnApplyAdvPlanner" type="button">Alkalmaz és új terv</button>
+          </div>
         </div>
       </div>
       <div class="card">
@@ -556,6 +593,41 @@
       localStorage.setItem(key, JSON.stringify(clean));
       return clean;
     }
+    function getAdvPlannerSettings(username) {
+      const key = `runlink_adv_${encodeURIComponent((username || 'default').toLowerCase())}`;
+      const saved = JSON.parse(localStorage.getItem(key) || 'null');
+      return saved || { enabled: false, weeklyKmLimit: 42, greenBuildMin: 45, speedFilter: 'active' };
+    }
+    function saveAdvPlannerSettings(cfg) {
+      const key = `runlink_adv_${encodeURIComponent((activeUser || 'default').toLowerCase())}`;
+      const clean = {
+        enabled: Boolean(cfg.enabled),
+        weeklyKmLimit: Math.max(20, Math.min(120, Math.round(Number(cfg.weeklyKmLimit) || 42))),
+        greenBuildMin: Math.max(30, Math.min(90, Math.round(Number(cfg.greenBuildMin) || 45))),
+        speedFilter: cfg.speedFilter === 'avg' ? 'avg' : 'active'
+      };
+      localStorage.setItem(key, JSON.stringify(clean));
+      return clean;
+    }
+    function syncAdvPlannerUi() {
+      const cfg = getAdvPlannerSettings(activeUser);
+      const toggle = document.getElementById('advPlannerToggle');
+      const box = document.getElementById('advPlannerControls');
+      const kmEl = document.getElementById('advWeeklyKmLimit');
+      const minEl = document.getElementById('advGreenMin');
+      const spdEl = document.getElementById('advSpeedFilter');
+      const stEl = document.getElementById('advPlannerStatus');
+      if (toggle) toggle.checked = Boolean(cfg.enabled);
+      if (box) box.classList.toggle('disabled', !cfg.enabled);
+      if (kmEl && document.activeElement !== kmEl) kmEl.value = String(cfg.weeklyKmLimit);
+      if (minEl && document.activeElement !== minEl) minEl.value = String(cfg.greenBuildMin);
+      if (spdEl && document.activeElement !== spdEl) spdEl.value = cfg.speedFilter;
+      if (stEl) {
+        stEl.textContent = cfg.enabled
+          ? `Aktív: ${cfg.weeklyKmLimit} km limit · ${cfg.greenBuildMin}p GREEN · ${cfg.speedFilter === 'active' ? 'aktív (>5 km/h) tempó' : 'összes átlag'}`
+          : 'Állapot: kikapcsolva (eredeti terv logika aktív)';
+      }
+    }
     function syncGoalInputs() {
       const g = getPlannerGoal(activeUser);
       const kmEl = document.getElementById('goalKmInput');
@@ -628,9 +700,11 @@
       }
 
       // Local 7d load sanity check (0% incline indoor guard)
-      if (localLoad && localLoad.km7d > 32) {
+      const advCfg = getAdvPlannerSettings(activeUser);
+      const weeklyLimit = advCfg.enabled ? advCfg.weeklyKmLimit : 32;
+      if (localLoad && localLoad.km7d > weeklyLimit) {
         score -= 10;
-        reasons.push(`7n táv ${localLoad.km7d} km`);
+        reasons.push(`7n táv ${localLoad.km7d} km (> ${weeklyLimit})`);
       }
 
       score = Math.max(15, Math.min(98, Math.round(score)));
@@ -650,7 +724,14 @@
       const gapKm = Math.max(0, goal.targetKm - bestKm);
 
       // Base comfortable speed from recent runs or current plan
-      const speeds = (runs || []).map(r => Number(r.avgSpeed) || 0).filter(v => v >= 6.0 && v <= 15.0);
+      const advCfg = getAdvPlannerSettings(activeUser);
+      const speeds = (runs || []).map(r => {
+        if (advCfg.enabled && advCfg.speedFilter === 'active' && Array.isArray(r.samples) && r.samples.length > 2) {
+          const m = computeRunMetrics(r);
+          if (m.activeSec >= 60 && m.activeKm > 0) return (m.activeKm / m.activeSec) * 3600;
+        }
+        return Number(r.avgSpeed) || 0;
+      }).filter(v => v >= 6.0 && v <= 15.0);
       const avgRecentSpeed = speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : (Number(blocks?.[1]?.speed) || 8.0);
       let cruise = snapSpeed05(avgRecentSpeed);
 
@@ -670,11 +751,11 @@
         // GREEN: progressive endurance toward 7 km / 60 min (7.0 km/h avg, 0% incline)
         if (gapKm > 2.5 && weeksLeft >= 4) {
           mode = 'PROGRESSIVE_BUILD';
-          totalMin = 40;
+          totalMin = advCfg.enabled ? advCfg.greenBuildMin : 40;
           speedDelta = 0.5;
         } else {
           mode = 'THRESHOLD_AEROBIC';
-          totalMin = 35;
+          totalMin = advCfg.enabled ? Math.max(35, advCfg.greenBuildMin - 5) : 35;
           speedDelta = 0.5;
         }
       }
@@ -743,6 +824,7 @@
       pill.classList.toggle('pending', !isApproved);
       meta.textContent = `${p.name || 'Reggeli javaslat'}${p.fetchedAt ? ` · ${p.fetchedAt}` : ''}${p.metaSummary ? ` — ${p.metaSummary}` : ''}`;
       syncGoalInputs();
+      syncAdvPlannerUi();
       const totalMinAll = p.blocks.reduce((s, b) => s + (Number(b.min) || 5), 0);
       const totalKmAll = p.blocks.reduce((s, b) => s + ((Number(b.speed) || 8) * ((Number(b.min) || 5) / 60)), 0);
       let hrModeLabel = 'Max HR';
@@ -1256,6 +1338,36 @@
       };
     }
     renderGoalFeasibility(getPlannerGoal(activeUser), false);
+    const advToggleEl = document.getElementById('advPlannerToggle');
+    const btnApplyAdv = document.getElementById('btnApplyAdvPlanner');
+    if (advToggleEl) {
+      advToggleEl.addEventListener('change', () => {
+        const cur = getAdvPlannerSettings(activeUser);
+        saveAdvPlannerSettings({
+          ...cur,
+          enabled: advToggleEl.checked,
+          weeklyKmLimit: document.getElementById('advWeeklyKmLimit')?.value || cur.weeklyKmLimit,
+          greenBuildMin: document.getElementById('advGreenMin')?.value || cur.greenBuildMin,
+          speedFilter: document.getElementById('advSpeedFilter')?.value || cur.speedFilter
+        });
+        syncAdvPlannerUi();
+        generatePlannerProposal(true);
+      });
+    }
+    if (btnApplyAdv) {
+      btnApplyAdv.addEventListener('click', () => {
+        const saved = saveAdvPlannerSettings({
+          enabled: Boolean(document.getElementById('advPlannerToggle')?.checked),
+          weeklyKmLimit: document.getElementById('advWeeklyKmLimit')?.value,
+          greenBuildMin: document.getElementById('advGreenMin')?.value,
+          speedFilter: document.getElementById('advSpeedFilter')?.value
+        });
+        syncAdvPlannerUi();
+        generatePlannerProposal(true);
+        logSvc(`Bővített tervező mentve: ${saved.enabled ? 'BE' : 'KI'} (${saved.weeklyKmLimit} km / ${saved.greenBuildMin}p).`);
+      });
+    }
+    syncAdvPlannerUi();
 
     document.getElementById('btnCooldownMinus').onclick = () => { state.hrCooldownMs = Math.max(4000, state.hrCooldownMs - 2000); updateTuneUi(); };
     document.getElementById('btnCooldownPlus').onclick = () => { state.hrCooldownMs = Math.min(30000, state.hrCooldownMs + 2000); updateTuneUi(); };
