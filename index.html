@@ -106,6 +106,8 @@
       border-radius: 12px; padding: 9px 12px; font-size: 13px; font-weight: 700;
     }
     .health-warn-banner.open { display: flex; }
+    .health-subcard { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+    .health-subcard-title { font-size: 13px; font-weight: 700; color: var(--text); }
     .kpi.editable { border-color: #38bdf8; cursor: pointer; position: relative; }
     .kpi.synced-warn { border-color: #f59e0b; background: rgba(180, 83, 9, 0.14); }
     .kpi-edit-input {
@@ -212,33 +214,40 @@
         </div>
         <div class="muted">Helyi profil-alapú adatkezelés: a tervek, naplók és egészség-snapshotok felhasználónként külön tárolódnak az eszközön.</div>
         <div class="health-warn-banner" id="healthOverwriteBanner">⚠ Felülírod a szinkronizált adatot</div>
-        <div class="grid-4">
-          <div class="kpi" id="tile-bpm"><div class="val" id="hBpm">--</div><div class="lbl">Élő HR (bpm)</div></div>
-          <div class="kpi" id="tile-restingHr"><div class="val" id="hRestingHr">--</div><div class="lbl">Nyugalmi HR</div></div>
-          <div class="kpi" id="tile-hrv"><div class="val" id="hHrv">--</div><div class="lbl">HRV (ms)</div></div>
-          <div class="kpi" id="tile-bodyBattery"><div class="val" id="hBodyBattery">--</div><div class="lbl">Body Battery</div></div>
+        <div class="health-subcard">
+          <div class="health-subcard-title">1. tábla — Edzéstervezéshez szükséges adatok</div>
+          <div class="grid-4">
+            <div class="kpi" id="tile-restingHr"><div class="val" id="hRestingHr">--</div><div class="lbl">Nyugalmi HR</div></div>
+            <div class="kpi" id="tile-hrv"><div class="val" id="hHrv">--</div><div class="lbl">HRV (ms)</div></div>
+            <div class="kpi" id="tile-bodyBattery"><div class="val" id="hBodyBattery">--</div><div class="lbl">Body Battery</div></div>
+            <div class="kpi" id="tile-sleepHours"><div class="val" id="hSleep">--</div><div class="lbl">Alvás (óra)</div></div>
+          </div>
+          <div class="grid-4">
+            <div class="kpi" id="tile-sleepScore"><div class="val" id="hSleepScore">--</div><div class="lbl">Alvás pont</div></div>
+            <div class="kpi" id="tile-stress"><div class="val" id="hStress">--</div><div class="lbl">Stressz</div></div>
+            <div class="kpi" id="tile-readiness"><div class="val" id="hReadiness">--</div><div class="lbl">Készültség</div></div>
+            <div class="kpi" id="tile-load7d"><div class="val" id="hLoad">--</div><div class="lbl">Terhelés (7d)</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="kpi" id="tile-hrvStatus"><div class="val" id="hHrvStatus">--</div><div class="lbl">HRV státusz</div></div>
+            <div class="kpi" id="tile-trainingStatus"><div class="val" id="hTrainingStatus">--</div><div class="lbl">Edzésállapot (becsült)</div></div>
+          </div>
         </div>
-        <div class="grid-4">
-          <div class="kpi" id="tile-sleepHours"><div class="val" id="hSleep">--</div><div class="lbl">Alvás (óra)</div></div>
-          <div class="kpi" id="tile-sleepScore"><div class="val" id="hSleepScore">--</div><div class="lbl">Alvás pont</div></div>
-          <div class="kpi" id="tile-stress"><div class="val" id="hStress">--</div><div class="lbl">Stressz</div></div>
-          <div class="kpi" id="tile-readiness"><div class="val" id="hReadiness">--</div><div class="lbl">Készültség</div></div>
-        </div>
-        <div class="grid-4">
-          <div class="kpi" id="tile-steps"><div class="val" id="hSteps">--</div><div class="lbl">Lépés</div></div>
-          <div class="kpi" id="tile-activeMin"><div class="val" id="hActiveMin">--</div><div class="lbl">Aktív perc</div></div>
-          <div class="kpi" id="tile-spo2"><div class="val" id="hSpo2">--</div><div class="lbl">SpO2 (%)</div></div>
-          <div class="kpi" id="tile-vo2Max"><div class="val" id="hVo2">--</div><div class="lbl">VO2 Max</div></div>
-        </div>
-        <div class="grid-4">
-          <div class="kpi" id="tile-load7d"><div class="val" id="hLoad">--</div><div class="lbl">Terhelés (7d)</div></div>
-          <div class="kpi" id="tile-weightKg"><div class="val" id="hWeight">--</div><div class="lbl">Testsúly (kg)</div></div>
-          <div class="kpi" id="tile-fitnessAge"><div class="val" id="hFitnessAge">--</div><div class="lbl">Fitness Age</div></div>
-          <div class="kpi" id="tile-hrvStatus"><div class="val" id="hHrvStatus">--</div><div class="lbl">HRV státusz</div></div>
-        </div>
-        <div class="grid-2">
-          <div class="kpi" id="tile-trainingStatus"><div class="val" id="hTrainingStatus">--</div><div class="lbl">Edzésállapot (becsült)</div></div>
-          <div class="kpi"><div class="val" id="hUpdated">--</div><div class="lbl">Frissítve</div></div>
+
+        <div class="health-subcard">
+          <div class="health-subcard-title">2. tábla — Tájékoztató / kiegészítő adatok</div>
+          <div class="grid-4">
+            <div class="kpi" id="tile-bpm"><div class="val" id="hBpm">--</div><div class="lbl">Élő HR (bpm)</div></div>
+            <div class="kpi" id="tile-steps"><div class="val" id="hSteps">--</div><div class="lbl">Lépés</div></div>
+            <div class="kpi" id="tile-activeMin"><div class="val" id="hActiveMin">--</div><div class="lbl">Aktív perc</div></div>
+            <div class="kpi" id="tile-spo2"><div class="val" id="hSpo2">--</div><div class="lbl">SpO2 (%)</div></div>
+          </div>
+          <div class="grid-4">
+            <div class="kpi" id="tile-vo2Max"><div class="val" id="hVo2">--</div><div class="lbl">VO2 Max</div></div>
+            <div class="kpi" id="tile-weightKg"><div class="val" id="hWeight">--</div><div class="lbl">Testsúly (kg)</div></div>
+            <div class="kpi" id="tile-fitnessAge"><div class="val" id="hFitnessAge">--</div><div class="lbl">Fitness Age</div></div>
+            <div class="kpi"><div class="val" id="hUpdated">--</div><div class="lbl">Frissítve</div></div>
+          </div>
         </div>
       </div>
 
@@ -678,7 +687,7 @@
       const cleaned = { ...DEFAULT_HEALTH, ...state.health };
       HEALTH_EDITABLE_KEYS.forEach(k => {
         if (HEALTH_NUMERIC_KEYS.has(k)) {
-          const num = Number(d[k]);
+          const num = Number(String(d[k] ?? '').replace(',', '.'));
           cleaned[k] = Number.isFinite(num) ? num : 0;
         } else {
           cleaned[k] = d[k] ?? null;
