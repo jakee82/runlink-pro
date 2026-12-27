@@ -1,4 +1,4 @@
-const CACHE_NAME = "runlink-pro-v2.10-planner-engine";
+const CACHE_NAME = "runlink-pro-v2.11-planner-details";
 const ASSETS = ["./", "./index.html"];
 
 self.addEventListener("install", (event) => {
