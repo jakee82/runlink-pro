@@ -1,5 +1,5 @@
 const CACHE_NAME = "runlink-pro-v2.17.13-compact-live";
-const ASSETS = ["./", "./index.html"];
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
