@@ -100,6 +100,27 @@
     .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: grid; grid-template-columns: repeat(5, 1fr); background: #0e131c; border-top: 1px solid var(--border); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
     .nav button { padding: 10px 4px; border-radius: 10px; background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; }
     .nav button.active { background: #1b2434; color: var(--text); border-color: var(--border); }
+    .health-warn-banner {
+      display: none; align-items: center; gap: 8px;
+      background: rgba(180, 83, 9, 0.22); border: 1px solid #f59e0b; color: #fde68a;
+      border-radius: 12px; padding: 9px 12px; font-size: 13px; font-weight: 700;
+    }
+    .health-warn-banner.open { display: flex; }
+    .kpi.editable { border-color: #38bdf8; cursor: pointer; position: relative; }
+    .kpi.synced-warn { border-color: #f59e0b; background: rgba(180, 83, 9, 0.14); }
+    .kpi-edit-input {
+      width: 100%; margin-top: 4px; padding: 5px 6px; font-size: 15px; font-weight: 800;
+      text-align: center; border-radius: 8px; background: #090c11; border: 1px solid #38bdf8; color: var(--text);
+    }
+    .kpi-edit-input.synced-warn { border-color: #f59e0b; }
+    .health-edit-actions { display: none; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .health-edit-actions.open { display: grid; }
+    .health-bottom-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .health-bottom-bar.editing { grid-template-columns: 1fr; }
+    button.btn-sync-turquoise { background: #0d9488; border-color: #14b8a6; color: #ffffff; }
+    button.btn-manual-active { background: var(--green); border-color: #22c55e; color: #ffffff; }
+    .pill.source-sync { border-color: #14b8a6; color: #5eead4; background: rgba(13, 148, 136, 0.18); }
+    .pill.source-manual { border-color: #22c55e; color: #86efac; background: rgba(31, 157, 85, 0.18); }
   </style>
 </head>
 <body>
@@ -190,62 +211,46 @@
           <span class="pill" id="healthSourcePill">Forrás: BLE + helyi</span>
         </div>
         <div class="muted">Helyi profil-alapú adatkezelés: a tervek, naplók és egészség-snapshotok felhasználónként külön tárolódnak az eszközön.</div>
+        <div class="health-warn-banner" id="healthOverwriteBanner">⚠ Felülírod a szinkronizált adatot</div>
         <div class="grid-4">
-          <div class="kpi"><div class="val" id="hBpm">--</div><div class="lbl">Élő HR (bpm)</div></div>
-          <div class="kpi"><div class="val" id="hRestingHr">--</div><div class="lbl">Nyugalmi HR</div></div>
-          <div class="kpi"><div class="val" id="hHrv">--</div><div class="lbl">HRV (ms)</div></div>
-          <div class="kpi"><div class="val" id="hBodyBattery">--</div><div class="lbl">Body Battery</div></div>
+          <div class="kpi" id="tile-bpm"><div class="val" id="hBpm">--</div><div class="lbl">Élő HR (bpm)</div></div>
+          <div class="kpi" id="tile-restingHr"><div class="val" id="hRestingHr">--</div><div class="lbl">Nyugalmi HR</div></div>
+          <div class="kpi" id="tile-hrv"><div class="val" id="hHrv">--</div><div class="lbl">HRV (ms)</div></div>
+          <div class="kpi" id="tile-bodyBattery"><div class="val" id="hBodyBattery">--</div><div class="lbl">Body Battery</div></div>
         </div>
         <div class="grid-4">
-          <div class="kpi"><div class="val" id="hSleep">--</div><div class="lbl">Alvás (óra)</div></div>
-          <div class="kpi"><div class="val" id="hSleepScore">--</div><div class="lbl">Alvás pont</div></div>
-          <div class="kpi"><div class="val" id="hStress">--</div><div class="lbl">Stressz</div></div>
-          <div class="kpi"><div class="val" id="hReadiness">--</div><div class="lbl">Készültség</div></div>
+          <div class="kpi" id="tile-sleepHours"><div class="val" id="hSleep">--</div><div class="lbl">Alvás (óra)</div></div>
+          <div class="kpi" id="tile-sleepScore"><div class="val" id="hSleepScore">--</div><div class="lbl">Alvás pont</div></div>
+          <div class="kpi" id="tile-stress"><div class="val" id="hStress">--</div><div class="lbl">Stressz</div></div>
+          <div class="kpi" id="tile-readiness"><div class="val" id="hReadiness">--</div><div class="lbl">Készültség</div></div>
         </div>
         <div class="grid-4">
-          <div class="kpi"><div class="val" id="hSteps">--</div><div class="lbl">Lépés</div></div>
-          <div class="kpi"><div class="val" id="hActiveMin">--</div><div class="lbl">Aktív perc</div></div>
-          <div class="kpi"><div class="val" id="hSpo2">--</div><div class="lbl">SpO2 (%)</div></div>
-          <div class="kpi"><div class="val" id="hVo2">--</div><div class="lbl">VO2 Max</div></div>
+          <div class="kpi" id="tile-steps"><div class="val" id="hSteps">--</div><div class="lbl">Lépés</div></div>
+          <div class="kpi" id="tile-activeMin"><div class="val" id="hActiveMin">--</div><div class="lbl">Aktív perc</div></div>
+          <div class="kpi" id="tile-spo2"><div class="val" id="hSpo2">--</div><div class="lbl">SpO2 (%)</div></div>
+          <div class="kpi" id="tile-vo2Max"><div class="val" id="hVo2">--</div><div class="lbl">VO2 Max</div></div>
         </div>
         <div class="grid-4">
-          <div class="kpi"><div class="val" id="hLoad">--</div><div class="lbl">Terhelés (7d)</div></div>
-          <div class="kpi"><div class="val" id="hWeight">--</div><div class="lbl">Testsúly (kg)</div></div>
-          <div class="kpi"><div class="val" id="hFitnessAge">--</div><div class="lbl">Fitness Age</div></div>
-          <div class="kpi"><div class="val" id="hHrvStatus">--</div><div class="lbl">HRV státusz</div></div>
+          <div class="kpi" id="tile-load7d"><div class="val" id="hLoad">--</div><div class="lbl">Terhelés (7d)</div></div>
+          <div class="kpi" id="tile-weightKg"><div class="val" id="hWeight">--</div><div class="lbl">Testsúly (kg)</div></div>
+          <div class="kpi" id="tile-fitnessAge"><div class="val" id="hFitnessAge">--</div><div class="lbl">Fitness Age</div></div>
+          <div class="kpi" id="tile-hrvStatus"><div class="val" id="hHrvStatus">--</div><div class="lbl">HRV státusz</div></div>
         </div>
         <div class="grid-2">
-          <div class="kpi"><div class="val" id="hTrainingStatus">--</div><div class="lbl">Edzésállapot (becsült)</div></div>
+          <div class="kpi" id="tile-trainingStatus"><div class="val" id="hTrainingStatus">--</div><div class="lbl">Edzésállapot (becsült)</div></div>
           <div class="kpi"><div class="val" id="hUpdated">--</div><div class="lbl">Frissítve</div></div>
         </div>
       </div>
 
-      <div class="card">
-        <strong>Gyors rögzítés / Reggeli JSON csere</strong>
-        <div class="grid-4">
-          <label class="muted">Nyugalmi HR<input id="inRestingHr" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">HRV (ms)<input id="inHrv" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Body Battery<input id="inBodyBattery" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Alvás (óra)<input id="inSleep" type="number" step="0.1" style="width:100%;margin-top:4px;"></label>
-        </div>
-        <div class="grid-4">
-          <label class="muted">Alvás pont<input id="inSleepScore" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Stressz<input id="inStress" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Készültség<input id="inReadiness" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">VO2 Max<input id="inVo2" type="number" step="0.1" style="width:100%;margin-top:4px;"></label>
-        </div>
-        <div class="grid-4">
-          <label class="muted">Lépés<input id="inSteps" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Aktív perc<input id="inActiveMin" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">SpO2 (%)<input id="inSpo2" type="number" style="width:100%;margin-top:4px;"></label>
-          <label class="muted">Testsúly (kg)<input id="inWeight" type="number" step="0.1" style="width:100%;margin-top:4px;"></label>
-        </div>
-        <div class="row">
-          <button class="green" id="btnSaveHealth">Mentés</button>
-          <button class="mini-btn" id="btnExportHealth">JSON export</button>
-          <label class="mini-btn" style="cursor:pointer;">Reggeli JSON import <input id="inHealthFile" type="file" accept="application/json" style="display:none;"></label>
-          <button class="mini-btn" id="btnGarminSync" type="button">Garmin Sync</button>
-        </div>
+      <div class="health-edit-actions" id="healthEditActions">
+        <button class="green" id="btnSaveManualHealth" type="button">MENTÉS</button>
+        <button class="danger" id="btnCancelManualHealth" type="button">MÉGSE</button>
+      </div>
+
+      <div class="health-bottom-bar" id="healthBottomBar">
+        <button class="btn-sync-turquoise" id="btnGarminSync" type="button">GARMIN SYNC</button>
+        <button id="btnManualUpload" type="button">KÉZI FELTÖLTÉS</button>
+        <button id="btnExportHealth" type="button">EXPORT</button>
       </div>
     </section>
 
@@ -407,14 +412,14 @@
       tempo: [{ name: 'Bemelegítés', min: 4, speed: 8.5, zone: 'Z1' }, { name: 'Tempó 1', min: 6, speed: 12.8, zone: 'Z3' }, { name: 'Pihenő', min: 3, speed: 8.2, zone: 'Z2' }, { name: 'Levezetés', min: 4, speed: 8.0, zone: 'Z1' }],
       pyramid: [{ name: 'Z1 start', min: 3, speed: 7.8, zone: 'Z1' }, { name: 'Z2 fel', min: 5, speed: 10.2, zone: 'Z2' }, { name: 'Z3 csúcs', min: 5, speed: 12.6, zone: 'Z3' }]
     };
-    const DEFAULT_HEALTH = { restingHr: null, hrv: null, hrvStatus: null, bodyBattery: null, sleepHours: null, sleepScore: null, stress: null, readiness: null, steps: null, activeMin: null, spo2: null, vo2Max: null, fitnessAge: null, load7d: null, trainingStatus: null, weightKg: null, updatedAt: null, source: 'nincs' };
+    const DEFAULT_HEALTH = { restingHr: null, hrv: null, hrvStatus: null, bodyBattery: null, sleepHours: null, sleepScore: null, stress: null, readiness: null, steps: null, activeMin: null, spo2: null, vo2Max: null, fitnessAge: null, load7d: null, trainingStatus: null, weightKg: null, syncedFields: [], updatedAt: null, source: 'nincs' };
 
     let activeUser = null;
     const uKey = name => `runlink_u_${encodeURIComponent(name.toLowerCase())}`;
     const state = {
       maxHr: 185, targetZone: 2, autoZoneMode: 'speed', hrCooldownMs: 12000, hrStepKmh: 0.5, hrZoneBias: 0, bpm: null, speed: 0, targetSpeed: 8.0, distanceKm: 0, elapsedSec: 0, running: false, starting: false, simActive: false, ftmsConnected: false, hrConnected: false, ftmsDataReceived: false,
       saving: false, lastSaveHash: '', lastSaveAt: 0, lastHrCtrlAt: 0, lastSampleSec: -1, hrSamples: [], maxHrSeen: 0, kcal: 0, zoneSec: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }, samples: [],
-      health: { ...DEFAULT_HEALTH }, proposedPlan: null, blocks: PRESETS.base.slice(), savedPlans: [{ id: 'default-base', name: 'Alap Z2 edzés', blocks: PRESETS.base.slice() }],
+      health: { ...DEFAULT_HEALTH }, manualEdit: { active: false, draft: null, snapshotBefore: null, syncedKeys: [] }, proposedPlan: null, blocks: PRESETS.base.slice(), savedPlans: [{ id: 'default-base', name: 'Alap Z2 edzés', blocks: PRESETS.base.slice() }],
       activePlanId: 'default-base', editingBlockIdx: null, blockIdx: 0, blockElapsedSec: 0, ftmsDevice: null, hrDevice: null, ftmsServer: null, ftmsSvc: null, ftmsControlChar: null, wakeLock: null,
       diag: { pkt2acd: 0, pkt2a37: 0, ctrlWritable: false, lastHex: '--', lastCtrlResp: '--' }
     };
@@ -501,30 +506,202 @@
       NONE: 'Nincs státusz'
     };
 
-    function renderHealthView() {
-      const h = state.health, fmt = (v, d = 0) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) ? '--' : Number(v).toFixed(d);
-      document.getElementById('hBpm').textContent = state.bpm ? `${state.bpm}` : '--';
-      document.getElementById('hRestingHr').textContent = h.restingHr ?? '--'; document.getElementById('hHrv').textContent = h.hrv ?? '--'; document.getElementById('hBodyBattery').textContent = h.bodyBattery ?? '--';
-      document.getElementById('hSleep').textContent = fmt(h.sleepHours, 1); document.getElementById('hSleepScore').textContent = h.sleepScore ?? '--'; document.getElementById('hStress').textContent = h.stress ?? '--'; document.getElementById('hReadiness').textContent = h.readiness ?? '--';
-      document.getElementById('hSteps').textContent = h.steps != null && h.steps !== '' ? Number(h.steps).toLocaleString('hu-HU') : '--';
-      document.getElementById('hActiveMin').textContent = h.activeMin ?? '--'; document.getElementById('hSpo2').textContent = h.spo2 ?? '--'; document.getElementById('hVo2').textContent = fmt(h.vo2Max, 1);
-      document.getElementById('hLoad').textContent = h.load7d ?? '--'; document.getElementById('hWeight').textContent = fmt(h.weightKg, 1); document.getElementById('hFitnessAge').textContent = fmt(h.fitnessAge, 1);
-      const rawStatus = typeof h.hrvStatus === 'string' ? h.hrvStatus.trim().toUpperCase() : '';
-      document.getElementById('hHrvStatus').textContent = rawStatus ? (HRV_STATUS_LABELS[rawStatus] || h.hrvStatus) : '--';
+    const HEALTH_EDITABLE_KEYS = [
+      'restingHr', 'hrv', 'bodyBattery', 'sleepHours', 'sleepScore',
+      'stress', 'readiness', 'steps', 'activeMin', 'spo2',
+      'vo2Max', 'weightKg', 'fitnessAge', 'hrvStatus', 'trainingStatus'
+    ];
+    const HEALTH_NUMERIC_KEYS = new Set([
+      'restingHr', 'hrv', 'bodyBattery', 'sleepHours', 'sleepScore',
+      'stress', 'readiness', 'steps', 'activeMin', 'spo2',
+      'vo2Max', 'weightKg', 'fitnessAge'
+    ]);
+    const HEALTH_DECIMAL_KEYS = new Set(['sleepHours', 'vo2Max', 'weightKg', 'fitnessAge']);
+
+    function isSyncedSource(srcName) {
+      const s = String(srcName || '').toLowerCase();
+      return s.includes('garmin') || s.includes('api') || s.includes('sync');
+    }
+
+    function computeHealthDerived(h) {
       const estReadiness = h.readiness != null ? h.readiness : Math.max(20, Math.min(95, Math.round((Number(h.bodyBattery) || 60) * 0.5 + (Number(h.sleepScore) || 70) * 0.35 + (100 - (Number(h.stress) || 35)) * 0.15)));
       const estLoad = h.load7d != null ? h.load7d : Math.max(0, Math.round((Number(h.activeMin) || 0) * 3 + (Number(h.steps) || 0) * 0.005));
       const estStatus = h.trainingStatus || (estReadiness >= 75 ? 'Produktív' : (estReadiness >= 50 ? 'Fenntartó' : 'Regeneráló'));
+      return { estReadiness, estLoad, estStatus };
+    }
+
+    function renderHealthView() {
+      const isEditing = Boolean(state.manualEdit?.active);
+      const h = isEditing && state.manualEdit.draft ? state.manualEdit.draft : state.health;
+      const syncedSet = new Set(
+        isEditing
+          ? (state.manualEdit.syncedKeys || [])
+          : (Array.isArray(h.syncedFields) ? h.syncedFields : [])
+      );
+      const fmt = (v, d = 0) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) ? '--' : Number(v).toFixed(d);
+      const { estReadiness, estLoad, estStatus } = computeHealthDerived(h);
+
+      document.getElementById('hBpm').textContent = state.bpm ? `${state.bpm}` : '--';
+      document.getElementById('hRestingHr').textContent = h.restingHr ?? '--';
+      document.getElementById('hHrv').textContent = h.hrv ?? '--';
+      document.getElementById('hBodyBattery').textContent = h.bodyBattery ?? '--';
+      document.getElementById('hSleep').textContent = fmt(h.sleepHours, 1);
+      document.getElementById('hSleepScore').textContent = h.sleepScore ?? '--';
+      document.getElementById('hStress').textContent = h.stress ?? '--';
       document.getElementById('hReadiness').textContent = estReadiness;
+      document.getElementById('hSteps').textContent = h.steps != null && h.steps !== '' ? Number(h.steps).toLocaleString('hu-HU') : '--';
+      document.getElementById('hActiveMin').textContent = h.activeMin ?? '--';
+      document.getElementById('hSpo2').textContent = h.spo2 ?? '--';
+      document.getElementById('hVo2').textContent = fmt(h.vo2Max, 1);
       document.getElementById('hLoad').textContent = estLoad;
+      document.getElementById('hWeight').textContent = fmt(h.weightKg, 1);
+      document.getElementById('hFitnessAge').textContent = fmt(h.fitnessAge, 1);
+      const rawStatus = typeof h.hrvStatus === 'string' ? h.hrvStatus.trim().toUpperCase() : '';
+      document.getElementById('hHrvStatus').textContent = rawStatus ? (HRV_STATUS_LABELS[rawStatus] || h.hrvStatus) : '--';
       document.getElementById('hTrainingStatus').textContent = estStatus;
       document.getElementById('hUpdated').textContent = formatHealthUpdated(h.updatedAt);
-      const pill = document.getElementById('healthSourcePill'); pill.textContent = state.hrConnected ? 'Forrás: BLE élő + helyi' : `Forrás: ${h.source || 'helyi'}`; pill.classList.toggle('ok', state.hrConnected || Boolean(h.updatedAt));
-      const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v ?? ''; };
-      ['inRestingHr','inHrv','inBodyBattery','inSleep','inSleepScore','inStress','inReadiness','inVo2','inSteps','inActiveMin','inSpo2','inWeight'].forEach((id, idx) => {
-        const keys = ['restingHr','hrv','bodyBattery','sleepHours','sleepScore','stress','readiness','vo2Max','steps','activeMin','spo2','weightKg'];
-        setVal(id, h[keys[idx]]);
+
+      const pill = document.getElementById('healthSourcePill');
+      pill.classList.remove('ok', 'source-sync', 'source-manual');
+      if (isEditing) {
+        pill.textContent = 'Forrás: kézi szerkesztés';
+        pill.classList.add('source-manual');
+      } else if (state.hrConnected) {
+        pill.textContent = 'Forrás: BLE élő + helyi';
+        pill.classList.add('ok');
+      } else if (isSyncedSource(h.source)) {
+        pill.textContent = `Forrás: ${h.source}`;
+        pill.classList.add('source-sync');
+      } else {
+        pill.textContent = `Forrás: ${h.source || 'helyi'}`;
+        if (h.updatedAt) pill.classList.add('ok');
+      }
+
+      const banner = document.getElementById('healthOverwriteBanner');
+      const hasAnySynced = isEditing && syncedSet.size > 0;
+      banner.classList.toggle('open', hasAnySynced);
+
+      const actionsEl = document.getElementById('healthEditActions');
+      const bottomBarEl = document.getElementById('healthBottomBar');
+      const syncBtn = document.getElementById('btnGarminSync');
+      const manualBtn = document.getElementById('btnManualUpload');
+      const exportBtn = document.getElementById('btnExportHealth');
+
+      actionsEl.classList.toggle('open', isEditing);
+      bottomBarEl.classList.toggle('editing', isEditing);
+      syncBtn.style.display = isEditing ? 'none' : '';
+      exportBtn.style.display = isEditing ? 'none' : '';
+      manualBtn.classList.toggle('btn-manual-active', isEditing);
+
+      const tileMap = {
+        restingHr: 'tile-restingHr',
+        hrv: 'tile-hrv',
+        bodyBattery: 'tile-bodyBattery',
+        sleepHours: 'tile-sleepHours',
+        sleepScore: 'tile-sleepScore',
+        stress: 'tile-stress',
+        readiness: 'tile-readiness',
+        steps: 'tile-steps',
+        activeMin: 'tile-activeMin',
+        spo2: 'tile-spo2',
+        vo2Max: 'tile-vo2Max',
+        weightKg: 'tile-weightKg',
+        fitnessAge: 'tile-fitnessAge',
+        hrvStatus: 'tile-hrvStatus',
+        trainingStatus: 'tile-trainingStatus'
+      };
+
+      Object.entries(tileMap).forEach(([key, tileId]) => {
+        const tile = document.getElementById(tileId);
+        if (!tile) return;
+        const isSyncedKey = syncedSet.has(key);
+        tile.classList.toggle('editable', isEditing);
+        tile.classList.toggle('synced-warn', isEditing && isSyncedKey);
+
+        let inp = tile.querySelector('input.kpi-edit-input');
+        if (isEditing) {
+          if (!inp) {
+            inp = document.createElement('input');
+            inp.className = 'kpi-edit-input';
+            inp.dataset.key = key;
+            inp.type = HEALTH_NUMERIC_KEYS.has(key) ? 'number' : 'text';
+            if (HEALTH_DECIMAL_KEYS.has(key)) inp.step = '0.1';
+            inp.addEventListener('click', ev => ev.stopPropagation());
+            inp.addEventListener('input', ev => {
+              if (!state.manualEdit.draft) return;
+              const val = ev.target.value;
+              if (HEALTH_NUMERIC_KEYS.has(key)) {
+                state.manualEdit.draft[key] = val === '' ? 0 : (Number.isFinite(Number(val)) ? Number(val) : 0);
+              } else {
+                state.manualEdit.draft[key] = val;
+              }
+            });
+            tile.appendChild(inp);
+          }
+          const curVal = key === 'readiness' ? (h.readiness ?? estReadiness) : (key === 'trainingStatus' ? (h.trainingStatus ?? estStatus) : h[key]);
+          if (document.activeElement !== inp) {
+            inp.value = curVal === null || curVal === undefined || curVal === '' ? (HEALTH_NUMERIC_KEYS.has(key) ? '0' : '') : String(curVal);
+          }
+          inp.classList.toggle('synced-warn', isSyncedKey);
+        } else if (inp) {
+          inp.remove();
+        }
       });
     }
+
+    function enterManualHealthEdit() {
+      if (state.manualEdit?.active) return;
+      const base = { ...DEFAULT_HEALTH, ...state.health };
+      const { estReadiness, estLoad, estStatus } = computeHealthDerived(base);
+      const wasSynced = isSyncedSource(base.source);
+      const syncedKeys = Array.isArray(base.syncedFields) && base.syncedFields.length
+        ? base.syncedFields.slice()
+        : (wasSynced ? HEALTH_EDITABLE_KEYS.filter(k => base[k] !== null && base[k] !== undefined && base[k] !== '') : []);
+
+      const draft = { ...base, readiness: base.readiness ?? estReadiness, load7d: base.load7d ?? estLoad, trainingStatus: base.trainingStatus ?? estStatus };
+      HEALTH_NUMERIC_KEYS.forEach(k => {
+        if (draft[k] === null || draft[k] === undefined || draft[k] === '') draft[k] = 0;
+      });
+
+      state.manualEdit = {
+        active: true,
+        snapshotBefore: { ...base },
+        syncedKeys,
+        draft
+      };
+      renderHealthView();
+    }
+
+    function saveManualHealthEdit() {
+      if (!state.manualEdit?.active || !state.manualEdit.draft) return;
+      const d = state.manualEdit.draft;
+      const cleaned = { ...DEFAULT_HEALTH, ...state.health };
+      HEALTH_EDITABLE_KEYS.forEach(k => {
+        if (HEALTH_NUMERIC_KEYS.has(k)) {
+          const num = Number(d[k]);
+          cleaned[k] = Number.isFinite(num) ? num : 0;
+        } else {
+          cleaned[k] = d[k] ?? null;
+        }
+      });
+      cleaned.syncedFields = [];
+      cleaned.updatedAt = Date.now();
+      cleaned.source = 'kézi';
+      state.health = cleaned;
+      state.manualEdit = { active: false, draft: null, snapshotBefore: null, syncedKeys: [] };
+      persistUserState();
+      renderHealthView();
+    }
+
+    function cancelManualHealthEdit() {
+      if (!state.manualEdit?.active) return;
+      if (state.manualEdit.snapshotBefore) {
+        state.health = { ...DEFAULT_HEALTH, ...state.manualEdit.snapshotBefore };
+      }
+      state.manualEdit = { active: false, draft: null, snapshotBefore: null, syncedKeys: [] };
+      renderHealthView();
+    }
+
     function persistHealth(source = 'kézi') { state.health.updatedAt = Date.now(); state.health.source = source; persistUserState(); renderHealthView(); }
 
     function updateTuneUi() { document.getElementById('tuneCooldownVal').textContent = `${Math.round(state.hrCooldownMs / 1000)}s`; document.getElementById('tuneStepVal').textContent = state.hrStepKmh.toFixed(1); document.getElementById('tuneBiasVal').textContent = state.hrZoneBias > 0 ? `+${state.hrZoneBias}` : `${state.hrZoneBias}`; }
@@ -660,21 +837,10 @@
     document.getElementById('btnNudgeMinus').onclick = () => nudgeSpeedNow(-0.5);
     document.getElementById('btnNudgePlus').onclick = () => nudgeSpeedNow(0.5);
 
-    document.getElementById('btnSaveHealth').onclick = () => {
-      const n = id => { const v = document.getElementById(id).value.trim(); if (v === '') return null; const x = Number(v); return Number.isFinite(x) ? x : null; };
-      state.health = { ...state.health, restingHr: n('inRestingHr'), hrv: n('inHrv'), bodyBattery: n('inBodyBattery'), sleepHours: n('inSleep'), sleepScore: n('inSleepScore'), stress: n('inStress'), readiness: n('inReadiness'), vo2Max: n('inVo2'), steps: n('inSteps'), activeMin: n('inActiveMin'), spo2: n('inSpo2'), weightKg: n('inWeight') };
-      persistHealth('kézi');
-    };
+    document.getElementById('btnManualUpload').onclick = enterManualHealthEdit;
+    document.getElementById('btnSaveManualHealth').onclick = saveManualHealthEdit;
+    document.getElementById('btnCancelManualHealth').onclick = cancelManualHealthEdit;
     document.getElementById('btnExportHealth').onclick = () => downloadFile(`runlink-${activeUser || 'user'}-health.json`, JSON.stringify({ user: activeUser, ...state.health, liveBpm: state.bpm, maxHr: state.maxHr, proposedPlan: state.proposedPlan }, null, 2), 'application/json');
-    document.getElementById('inHealthFile').onchange = async e => {
-      const file = e.target.files?.[0]; if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text()), patch = parsed.health && typeof parsed.health === 'object' ? parsed.health : parsed;
-        state.health = { ...DEFAULT_HEALTH, ...state.health, ...patch }; persistHealth(parsed.health?.source || 'JSON import');
-        if (parsed.proposedPlan && Array.isArray(parsed.proposedPlan.blocks)) { state.proposedPlan = { ...parsed.proposedPlan, fetchedAt: parsed.fetchedAt || new Date().toLocaleString('hu-HU'), approved: false }; persistUserState(); renderProposedPlan(); }
-      } catch (err) { logSvc('Egészség JSON hiba: ' + err.message); }
-      e.target.value = '';
-    };
 
     document.getElementById('btnLiveSimStart').onclick = () => { if (liveSimTimer) return; resetSessionCounters('szim'); const mult = Number(document.getElementById('liveSimSpeed').value || 5); startSessionClock(true); let step = 0; liveSimTimer = setInterval(() => { for (let i = 0; i < mult; i++) { if (!state.running || !state.simActive) break; const blk = state.blocks[state.blockIdx] || { speed: 9.5, zone: 'Z2' }; const spd = Number(blk.speed || 9.5); const hr = Math.max(95, Math.min(state.maxHr, zoneTargetBpm(blk.zone, state.maxHr) + (((step * 7 + i * 3) % 9) - 4))); state.speed = spd; stepSessionSecond(spd, hr); renderHrZones(hr, state.maxHr); step += 1; } updateLiveMetrics(); }, 1000); };
     document.getElementById('btnLiveSimStop').onclick = () => document.getElementById('btnStop').click();
@@ -777,23 +943,25 @@
       const h = payload.health;
       const ts = payload.fetchedAt ? Date.parse(payload.fetchedAt) : Date.now();
       const updatedAt = Number.isFinite(ts) ? ts : Date.now();
+      const syncedFields = [];
       const patch = { source: payload.activeSource || payload.source || "Garmin API", updatedAt };
-      if (h.restingHr != null) patch.restingHr = h.restingHr;
-      if (h.steps != null) patch.steps = h.steps;
-      if (h.stress != null) patch.stress = h.stress;
-      if (h.bodyBattery != null) patch.bodyBattery = h.bodyBattery;
-      if (h.spo2 != null) patch.spo2 = h.spo2;
-      if (h.hrv != null) patch.hrv = h.hrv;
-      if (h.hrvStatus != null) patch.hrvStatus = h.hrvStatus;
-      if (h.activeMinutes != null) patch.activeMin = h.activeMinutes;
-      if (h.sleepHours != null) patch.sleepHours = h.sleepHours;
-      if (h.sleepScore != null) patch.sleepScore = h.sleepScore;
-      if (h.readiness != null) patch.readiness = h.readiness;
-      if (h.vo2Max != null) patch.vo2Max = h.vo2Max;
-      if (h.fitnessAge != null) patch.fitnessAge = h.fitnessAge;
-      if (h.load7d != null) patch.load7d = h.load7d;
-      if (h.trainingStatus != null) patch.trainingStatus = h.trainingStatus;
-      if (h.weightKg != null) patch.weightKg = h.weightKg;
+      if (h.restingHr != null) { patch.restingHr = h.restingHr; syncedFields.push("restingHr"); }
+      if (h.steps != null) { patch.steps = h.steps; syncedFields.push("steps"); }
+      if (h.stress != null) { patch.stress = h.stress; syncedFields.push("stress"); }
+      if (h.bodyBattery != null) { patch.bodyBattery = h.bodyBattery; syncedFields.push("bodyBattery"); }
+      if (h.spo2 != null) { patch.spo2 = h.spo2; syncedFields.push("spo2"); }
+      if (h.hrv != null) { patch.hrv = h.hrv; syncedFields.push("hrv"); }
+      if (h.hrvStatus != null) { patch.hrvStatus = h.hrvStatus; syncedFields.push("hrvStatus"); }
+      if (h.activeMinutes != null) { patch.activeMin = h.activeMinutes; syncedFields.push("activeMin"); }
+      if (h.sleepHours != null) { patch.sleepHours = h.sleepHours; syncedFields.push("sleepHours"); }
+      if (h.sleepScore != null) { patch.sleepScore = h.sleepScore; syncedFields.push("sleepScore"); }
+      if (h.readiness != null) { patch.readiness = h.readiness; syncedFields.push("readiness"); }
+      if (h.vo2Max != null) { patch.vo2Max = h.vo2Max; syncedFields.push("vo2Max"); }
+      if (h.fitnessAge != null) { patch.fitnessAge = h.fitnessAge; syncedFields.push("fitnessAge"); }
+      if (h.load7d != null) { patch.load7d = h.load7d; syncedFields.push("load7d"); }
+      if (h.trainingStatus != null) { patch.trainingStatus = h.trainingStatus; syncedFields.push("trainingStatus"); }
+      if (h.weightKg != null) { patch.weightKg = h.weightKg; syncedFields.push("weightKg"); }
+      patch.syncedFields = syncedFields;
 
       saveToProfile(patch);
       if (typeof renderHealthView === "function") renderHealthView();
@@ -823,7 +991,7 @@
       } finally {
         if (btn) {
           btn.disabled = false;
-          setTimeout(() => { if (btn.textContent === "Kész ✓") btn.textContent = "Garmin Sync"; }, 2500);
+          setTimeout(() => { if (btn.textContent === "Kész ✓") btn.textContent = "GARMIN SYNC"; }, 2500);
         }
       }
     }
