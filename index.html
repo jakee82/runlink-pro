@@ -3,118 +3,215 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RunLink Pro v2.17.6</title>
+  <title>RunLink Pro v2.17.12</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
-      --bg: #0b0e14; --card: #12161f; --border: #262e3d; --text: #eef2f7; --muted: #9fb0c7;
-      --green: #1f9d55; --orange: #b45309; --ble-idle: #1d293b; --ble-border: #38506e;
+      --bg: #090d14;
+      --surface: #111722;
+      --surface-2: #161f2e;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #16a34a;
+      --green-bright: #22c55e;
+      --orange: #c2410c;
+      --ble-idle: #151e2c;
+      --ble-border: #334155;
+      --radius-card: 16px;
+      --radius-btn: 12px;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 10px 10px calc(92px + env(safe-area-inset-bottom)); }
-    .app { max-width: 820px; margin: 0 auto; display: grid; gap: 10px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 9px 12px; }
-    .pills { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
-    .pill { background: #0d1118; border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; }
-    .pill.ok { border-color: var(--green); color: #86efac; background: rgba(31, 157, 85, 0.22); }
-    .pill.pending { border-color: #d97706; color: #fbbf24; background: rgba(180, 83, 9, 0.22); }
-    .plan-warn-ico { color: #f59e0b; margin-right: 6px; font-weight: 800; }
-    .view { display: none; gap: 10px; }
-    .view.active { display: grid; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% -10%, rgba(56, 189, 248, 0.08), transparent 45%), var(--bg);
+      color: var(--text);
+      padding: 12px 12px calc(94px + env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { max-width: 820px; margin: 0 auto; display: grid; gap: 12px; }
+
+    /* Topbar */
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: rgba(17, 23, 34, 0.88); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: var(--radius-card);
+      padding: 10px 14px; box-shadow: var(--shadow);
+    }
+    .topbar strong { font-size: 15px; letter-spacing: -0.01em; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); align-items: center; }
+    .pill {
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    }
+    .pill.ok { border-color: rgba(34, 197, 94, 0.5); color: #86efac; background: rgba(22, 163, 74, 0.18); }
+    .pill.pending { border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; background: rgba(180, 83, 9, 0.22); }
+    .plan-warn-ico { color: #fbbf24; margin-right: 6px; font-weight: 800; }
+
+    /* Views & Cards */
+    .view { display: none; gap: 12px; }
+    .view.active { display: grid; animation: fadeIn .18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-card); padding: 14px; display: grid; gap: 10px;
+      box-shadow: var(--shadow);
+    }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .kpi { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
-    .kpi .val { font-size: 18px; font-weight: 800; }
-    .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .tune-box { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; display: grid; gap: 6px; }
+    @media (max-width: 560px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* KPIs */
+    .kpi {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 13px; padding: 10px 8px; text-align: center;
+      transition: border-color .18s ease, transform .18s ease;
+    }
+    .kpi .val { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 3px; font-weight: 500; }
+
+    /* Tuning & Live HR */
+    .tune-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; padding: 10px; display: grid; gap: 7px; }
     .tune-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
-    .tune-head b { color: var(--text); font-size: 13px; }
+    .tune-head b { color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
     .tune-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .tune-btns button { padding: 7px 8px; font-size: 14px; border-radius: 9px; }
+    .tune-btns button { padding: 7px 8px; font-size: 14px; border-radius: 10px; }
     .hr-zone-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-    #hrZoneLabel { flex: 1; min-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hero-row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; align-items: center; margin: 2px 0 6px; }
+    #hrZoneLabel { flex: 1; min-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
+    .hero-row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; align-items: center; margin: 2px 0 4px; }
     .hr-hero {
-      text-align: center; font-size: 52px; font-weight: 800; line-height: 1; margin: 0;
-      background: #0d1118; border: 2px solid var(--border); border-radius: 14px; padding: 10px 8px;
+      text-align: center; font-size: 54px; font-weight: 800; line-height: 1; margin: 0;
+      background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 15px; padding: 12px 8px;
+      font-variant-numeric: tabular-nums;
       transition: border-color .2s ease, background .2s ease, color .2s ease;
     }
-    .hr-hero small { font-size: 18px; color: var(--muted); font-weight: 500; }
+    .hr-hero small { font-size: 17px; color: var(--muted); font-weight: 600; }
     .hr-hero.zone-alert-blink { animation: hrBlink 0.9s infinite; }
     @keyframes hrBlink {
-      0%, 100% { border-color: #ef4444; background: rgba(239, 68, 68, 0.22); color: #fca5a5; box-shadow: 0 0 18px rgba(239, 68, 68, 0.55); }
-      50% { border-color: #7f1d1d; background: #0d1118; color: #ffffff; box-shadow: 0 0 4px rgba(239, 68, 68, 0.15); }
+      0%, 100% { border-color: #ef4444; background: rgba(239, 68, 68, 0.22); color: #fca5a5; box-shadow: 0 0 18px rgba(239, 68, 68, 0.5); }
+      50% { border-color: #7f1d1d; background: var(--surface-2); color: #ffffff; box-shadow: none; }
     }
-    .speed-hero { text-align: center; background: #0d1118; border: 2px solid #38bdf8; border-radius: 14px; padding: 10px 6px; }
-    .speed-hero .val { font-size: 36px; font-weight: 800; color: #38bdf8; line-height: 1.05; }
-    .speed-hero .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .speed-hero {
+      text-align: center; background: var(--surface-2);
+      border: 1.5px solid rgba(56, 189, 248, 0.65); border-radius: 15px; padding: 12px 6px;
+    }
+    .speed-hero .val { font-size: 38px; font-weight: 800; color: var(--accent); line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .speed-hero .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; font-weight: 600; }
+
+    /* Zone Bar */
     .zone-bar-wrap { position: relative; padding: 6px 0; margin-top: 10px; }
-    .zone-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; height: 26px; border-radius: 13px; overflow: visible; }
-    .zone-seg { border-radius: 8px; opacity: 0.24; transition: opacity .25s ease, transform .25s ease, box-shadow .25s ease; position: relative; }
-    .z1 { background: #4b6cb7; } .z2 { background: #2ecc71; } .z3 { background: #f1c40f; } .z4 { background: #e67e22; } .z5 { background: #e74c3c; }
-    .zone-seg.target { opacity: 1; box-shadow: 0 0 0 2px #ffffff, 0 0 14px rgba(255,255,255,0.45); transform: scaleY(1.12); z-index: 2; }
-    .zone-seg.target::after { content: 'CÉL'; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: #fff; letter-spacing: 0.5px; background: #0b0e14; padding: 1px 5px; border-radius: 4px; border: 1px solid #fff; }
-    .zone-marker { position: absolute; top: 0; width: 5px; height: 38px; background: #fff; border-radius: 3px; transform: translateX(-50%); box-shadow: 0 0 10px rgba(255,255,255,.95); transition: left .25s ease; z-index: 3; }
-    .zone-ticks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; }
+    .zone-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; height: 24px; border-radius: 12px; overflow: visible; }
+    .zone-seg { border-radius: 8px; opacity: 0.25; transition: opacity .25s ease, transform .25s ease, box-shadow .25s ease; position: relative; }
+    .z1 { background: #3b82f6; } .z2 { background: #22c55e; } .z3 { background: #eab308; } .z4 { background: #f97316; } .z5 { background: #ef4444; }
+    .zone-seg.target { opacity: 1; box-shadow: 0 0 0 2px #f8fafc, 0 0 14px rgba(248, 250, 252, 0.35); transform: scaleY(1.1); z-index: 2; }
+    .zone-seg.target::after { content: 'CÉL'; position: absolute; top: -19px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: #f8fafc; letter-spacing: 0.04em; background: var(--bg); padding: 1px 6px; border-radius: 5px; border: 1px solid #f8fafc; }
+    .zone-marker { position: absolute; top: 0; width: 5px; height: 36px; background: #fff; border-radius: 3px; transform: translateX(-50%); box-shadow: 0 0 10px rgba(255,255,255,.9); transition: left .25s ease; z-index: 3; }
+    .zone-ticks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 8px; font-size: 11.5px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
     .zone-ticks .active-z { color: var(--text); font-weight: 800; }
-    .zone-ticks .target-z { color: #38bdf8; font-weight: 800; }
-    .mode-select { padding: 6px 10px; font-size: 12px; border-radius: 9px; background: #0d1118; border-color: #38506e; }
-    .zone-alert { font-size: 12px; color: #ff6b6b; font-weight: 700; min-height: 14px; }
+    .zone-ticks .target-z { color: var(--accent); font-weight: 800; }
+    .mode-select { padding: 6px 10px; font-size: 12px; border-radius: 10px; background: var(--surface-2); border-color: var(--border-strong); }
+    .zone-alert { font-size: 12px; color: #f87171; font-weight: 700; min-height: 14px; }
+
+    /* Plan Columns */
     .plan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .plan-legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
     .plan-legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-    .dot.done { background: #22c55e; } .dot.active { background: #38bdf8; } .dot.todo { background: #334155; }
-    .plan-columns { display: flex; align-items: flex-end; gap: 8px; min-height: 138px; padding: 8px 8px 4px; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot.done { background: var(--green-bright); } .dot.active { background: var(--accent); } .dot.todo { background: #334155; }
+    .plan-columns { display: flex; align-items: flex-end; gap: 8px; min-height: 138px; padding: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; overflow-x: auto; }
     .plan-col { flex: 1 1 0; min-width: 68px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .plan-bar-slot { width: 100%; height: 88px; display: flex; align-items: flex-end; }
-    .plan-bar { width: 100%; border-radius: 8px 8px 4px 4px; position: relative; overflow: hidden; border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease; display: flex; align-items: center; justify-content: center; }
-    .plan-bar.done { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #4ade80; }
-    .plan-bar.active { background: #1e293b; border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
-    .plan-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0%; background: linear-gradient(90deg, #38bdf8, #0284c7); transition: width .35s ease; }
-    .plan-bar-speed { position: relative; z-index: 2; font-size: 13px; font-weight: 800; color: #ffffff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); pointer-events: none; }
+    .plan-bar-slot { width: 100%; height: 86px; display: flex; align-items: flex-end; }
+    .plan-bar { width: 100%; border-radius: 9px 9px 5px 5px; position: relative; overflow: hidden; border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease; display: flex; align-items: center; justify-content: center; }
+    .plan-bar.zone-z1 { background: linear-gradient(180deg, #60a5fa, #2563eb); border-color: #93c5fd; }
+    .plan-bar.zone-z2 { background: linear-gradient(180deg, #4ade80, #16a34a); border-color: #86efac; }
+    .plan-bar.zone-z3 { background: linear-gradient(180deg, #facc15, #ca8a04); border-color: #fde047; }
+    .plan-bar.zone-z4 { background: linear-gradient(180deg, #fb923c, #ea580c); border-color: #fdba74; }
+    .plan-bar.zone-z5 { background: linear-gradient(180deg, #f87171, #dc2626); border-color: #fca5a5; }
+    .plan-bar.done { opacity: 0.92; }
+    .plan-bar.active { outline: 2px solid #14b8a6; box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.35); }
+    .plan-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0%; background: rgba(255, 255, 255, 0.24); transition: width .35s ease; }
+    .plan-bar-speed { position: relative; z-index: 2; font-size: 13px; font-weight: 800; color: #ffffff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); pointer-events: none; font-variant-numeric: tabular-nums; }
     .plan-col-top { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
     .plan-col-meta { text-align: center; font-size: 11px; color: var(--muted); }
-    .block-row, .log-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #0d1118; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
-    .log-item { border-radius: 12px; cursor: pointer; text-align: left; }
-    .log-item.active { border-color: #38bdf8; }
+
+    /* Rows & Lists */
+    .block-row, .log-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px; margin-top: 6px;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .log-item { cursor: pointer; text-align: left; }
+    .log-item:hover { border-color: var(--border-strong); }
+    .log-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
     .block-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .mini-btn { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
-    .mini-btn.active { background: #1b2434; border-color: #38bdf8; color: #fff; }
-    .tag-sim { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); margin-left: 6px; }
-    button, input, select { border: 1px solid var(--border); background: #1a2230; color: var(--text); border-radius: 12px; padding: 10px; font-size: 14px; }
+    .mini-btn { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+    .mini-btn.active { background: #1e293b; border-color: var(--accent); color: #fff; }
+    .tag-sim { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.38); margin-left: 6px; }
+
+    /* Controls */
+    button, input, select {
+      border: 1px solid var(--border-strong); background: var(--surface-2);
+      color: var(--text); border-radius: var(--radius-btn); padding: 10px 12px;
+      font-size: 14px; transition: background .15s ease, border-color .15s ease, transform .08s ease;
+    }
     button { font-weight: 700; cursor: pointer; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    button.ble-btn { background: var(--ble-idle); border-color: var(--ble-border); color: #cbd5e1; padding: 9px 10px; font-size: 13px; }
-    button.ble-btn.connected { background: var(--green); border-color: var(--green); color: #fff; }
-    button.green { background: var(--green); border-color: var(--green); color: #fff; }
-    button.orange { background: var(--orange); border-color: #d97706; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
-    button.danger { background: #b91c1c; border-color: #dc2626; color: #fff; }
+    button:active { transform: scale(0.985); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.ble-btn { background: var(--ble-idle); border-color: var(--ble-border); color: #f1f5f9; padding: 10px 12px; font-size: 13px; }
+    button.ble-btn.connected { background: #0d9488; border-color: #14b8a6; color: #f1f5f9; }
+    button.green { background: var(--green); border-color: var(--green-bright); color: #fff; }
+    button.green:hover { background: #15803d; }
+    button.btn-start-teal { background: #0d9488; border-color: #14b8a6; color: #cbd5e1; }
+    button.btn-start-teal:hover { background: #0f766e; }
+    button.btn-start-teal.is-running { background: #334155; border-color: #14b8a6; color: #cbd5e1; }
+    button.btn-stop-muted { background: #1e293b; border-color: #14b8a6; color: #e2e8f0; }
+    button.btn-stop-muted:hover { background: #273549; }
+    button.btn-stop-muted.is-active-stop { background: #14b8a6; border-color: #2dd4bf; color: #64748b; }
+    button.orange { background: var(--orange); border-color: #ea580c; color: #fff; }
+    button.danger { background: #b91c1c; border-color: #ef4444; color: #fff; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .muted { color: var(--muted); font-size: 12px; line-height: 1.35; }
-    canvas { width: 100%; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; }
-    pre { margin: 0; background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
-    .modal-backdrop { position: fixed; inset: 0; z-index: 2000; background: rgba(5, 8, 13, 0.84); display: none; align-items: center; justify-content: center; padding: 14px; }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.42; }
+    canvas { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; }
+    pre { margin: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; padding: 10px; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+    /* Modals */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 2000; background: rgba(4, 7, 13, 0.84); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal-backdrop.open { display: flex; }
-    .modal-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: grid; gap: 10px; box-shadow: 0 18px 40px rgba(0,0,0,0.55); }
-    .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: grid; grid-template-columns: repeat(5, 1fr); background: #0e131c; border-top: 1px solid var(--border); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
-    .nav button { padding: 10px 4px; border-radius: 10px; background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; }
-    .nav button.active { background: #1b2434; color: var(--text); border-color: var(--border); }
+    .modal-card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px; padding: 18px; display: grid; gap: 11px; box-shadow: 0 24px 48px rgba(0,0,0,0.6); }
+
+    /* Bottom Navigation */
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: rgba(11, 16, 25, 0.92); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); gap: 4px;
+    }
+    .nav button { padding: 10px 4px; border-radius: 11px; background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; }
+    .nav button.active { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+
+    /* Health View */
     .health-warn-banner {
       display: none; align-items: center; gap: 8px;
       background: rgba(180, 83, 9, 0.22); border: 1px solid #f59e0b; color: #fde68a;
       border-radius: 12px; padding: 9px 12px; font-size: 13px; font-weight: 700;
     }
     .health-warn-banner.open { display: flex; }
-    .health-subcard { background: #0d1118; border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
-    .health-subcard-title { font-size: 13px; font-weight: 700; color: var(--text); }
-    .kpi.editable { border-color: #38bdf8; cursor: pointer; position: relative; }
+    .health-subcard { background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; padding: 11px; display: grid; gap: 8px; }
+    .health-subcard-title { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi.editable { border-color: var(--accent); cursor: pointer; position: relative; }
     .kpi.synced-warn { border-color: #f59e0b; background: rgba(180, 83, 9, 0.14); }
     .kpi-edit-input {
-      width: 100%; margin-top: 4px; padding: 5px 6px; font-size: 15px; font-weight: 800;
-      text-align: center; border-radius: 8px; background: #090c11; border: 1px solid #38bdf8; color: var(--text);
+      width: 100%; margin-top: 5px; padding: 5px 6px; font-size: 15px; font-weight: 800;
+      text-align: center; border-radius: 8px; background: var(--bg); border: 1px solid var(--accent); color: var(--text);
     }
     .kpi-edit-input.synced-warn { border-color: #f59e0b; }
     .health-edit-actions { display: none; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -122,17 +219,19 @@
     .health-bottom-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .health-bottom-bar.editing { grid-template-columns: 1fr; }
     button.btn-sync-turquoise { background: #0d9488; border-color: #14b8a6; color: #ffffff; }
-    button.btn-manual-active { background: var(--green); border-color: #22c55e; color: #ffffff; }
+    button.btn-manual-active { background: var(--green); border-color: var(--green-bright); color: #ffffff; }
     .pill.source-sync { border-color: #14b8a6; color: #5eead4; background: rgba(13, 148, 136, 0.18); }
-    .pill.source-manual { border-color: #22c55e; color: #86efac; background: rgba(31, 157, 85, 0.18); }
-    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pill.source-manual { border-color: #22c55e; color: #86efac; background: rgba(22, 163, 74, 0.18); }
+
+    /* Switch */
+    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider { position: absolute; cursor: pointer; inset: 0; background: #334155; border-radius: 999px; transition: background .2s ease; border: 1px solid #475569; }
     .slider::before { position: absolute; content: ""; height: 20px; width: 20px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: transform .2s ease; }
-    .switch input:checked + .slider { background: #1f9d55; border-color: #22c55e; }
+    .switch input:checked + .slider { background: var(--green); border-color: var(--green-bright); }
     .switch input:checked + .slider::before { transform: translateX(20px); }
-    .adv-controls { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); display: grid; gap: 8px; transition: opacity .2s ease; }
+    .adv-controls { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 8px; transition: opacity .2s ease; }
     .adv-controls.disabled { opacity: 0.42; pointer-events: none; }
   </style>
 </head>
@@ -140,7 +239,7 @@
   <div class="app">
     <div class="topbar">
       <div class="row" style="gap:8px;">
-        <strong>RunLink Pro v2.17.6</strong>
+        <strong>RunLink Pro v2.17.12</strong>
         <button class="mini-btn" id="btnSwitchUser">Profil: --</button>
       </div>
       <div class="pills">
@@ -176,14 +275,15 @@
       </div>
 
       <div class="card">
-        <div class="plan-head"><strong id="activeBlockTitle">Edzésterv · Bemelegítés (Z1)</strong><div class="plan-legend"><span><i class="dot done"></i>Teljesített</span><span><i class="dot active"></i>Aktív</span><span><i class="dot todo"></i>Hátralévő</span></div></div>
+        <div class="plan-head"><strong id="activeBlockTitle">Edzésterv (0.00 km) · Bemelegítés (0.00 km)</strong><div class="plan-legend"><span><i class="dot done"></i>Teljesített</span><span><i class="dot active"></i>Aktív</span><span><i class="dot todo"></i>Hátralévő</span></div></div>
         <div class="plan-columns" id="planColumns"></div>
-        <div class="row" style="justify-content:space-between;"><span class="muted" id="planProgressText">Teljesítés: 0%</span><span class="muted" id="activeBlockLeft">Hátra: --:--</span></div>
+        <div class="row" style="justify-content:space-between;align-items:baseline;"><span id="planProgressText" style="color:#2dd4bf;font-size:15px;font-weight:800;">Teljesítés: 0%</span><span id="activeBlockLeft" style="color:#2dd4bf;font-size:15px;font-weight:800;">Hátra: --:--</span></div>
+        <div class="row" style="justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;"><span class="muted" id="zoneTimeSummary">Zónaidő: Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</span><span class="muted">Terv vége: <b id="kpiEta">--:--</b></span></div>
       </div>
 
       <div class="grid-3">
-        <button class="green" id="btnStart">Indítás</button>
-        <button class="orange" id="btnStop">Megállítás</button>
+        <button class="btn-start-teal" id="btnStart">Indítás</button>
+        <button class="btn-stop-muted" id="btnStop">Megállítás</button>
         <button id="btnResetModal">Nullázás / Újratöltés</button>
       </div>
 
@@ -211,10 +311,7 @@
         <button class="ble-btn" id="btnHr">Pulzus (nincs csatlakozva)</button>
       </div>
 
-      <div class="card" style="padding:10px 12px;">
-        <div class="row" style="justify-content:space-between;"><span class="muted" id="zoneTimeSummary">Zónaidő: Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</span><span class="muted">Terv vége: <b id="kpiEta">--:--</b></span></div>
-        <div class="muted" id="gattStatus">0x2AD9: vár · 0x2ACD: vár</div>
-      </div>
+
     </section>
 
     <section class="view" id="view-health">
@@ -741,11 +838,11 @@
 
       if (rec.band === 'RED') {
         mode = 'RECOVERY_WALK';
-        totalMin = 25;
+        totalMin = advCfg.enabled ? Math.min(advCfg.greenBuildMin, 30) : 25;
         speedDelta = -1.0;
       } else if (rec.band === 'YELLOW') {
         mode = 'STEADY_AEROBIC';
-        totalMin = 32;
+        totalMin = advCfg.enabled ? Math.max(25, Math.min(advCfg.greenBuildMin, 50)) : 32;
         speedDelta = 0;
       } else {
         // GREEN: progressive endurance toward 7 km / 60 min (7.0 km/h avg, 0% incline)
@@ -755,7 +852,7 @@
           speedDelta = 0.5;
         } else {
           mode = 'THRESHOLD_AEROBIC';
-          totalMin = advCfg.enabled ? Math.max(35, advCfg.greenBuildMin - 5) : 35;
+          totalMin = advCfg.enabled ? advCfg.greenBuildMin : 35;
           speedDelta = 0.5;
         }
       }
@@ -766,31 +863,39 @@
 
       let planBlocks;
       if (mode === 'RECOVERY_WALK') {
+        const wMin = Math.max(5, Math.round(totalMin * 0.6));
+        const eMin = Math.max(5, totalMin - wMin);
         planBlocks = [
-          { name: 'Regeneráló séta', min: 15, speed: snapSpeed05(Math.min(6.0, warmSpeed)), zone: 'Z1' },
-          { name: 'Könnyű átmozgató', min: 10, speed: snapSpeed05(Math.min(6.5, mainSpeed)), zone: 'Z1' }
+          { name: 'Regeneráló séta', min: wMin, speed: snapSpeed05(Math.min(6.0, warmSpeed)), zone: 'Z1' },
+          { name: 'Könnyű átmozgató', min: eMin, speed: snapSpeed05(Math.min(6.5, mainSpeed)), zone: 'Z1' }
         ];
       } else if (mode === 'PROGRESSIVE_BUILD') {
-        const mainMin = Math.max(15, totalMin - 12);
+        const warmMin = Math.max(5, Math.round(totalMin * 0.12));
+        const coolMin = Math.max(5, Math.round(totalMin * 0.12));
+        const remMin = Math.max(10, totalMin - warmMin - coolMin);
+        const baseMin = Math.max(5, Math.round(remMin * 0.65));
+        const sustainMin = Math.max(5, remMin - baseMin);
         planBlocks = [
-          { name: 'Bemelegítés (0%)', min: 6, speed: warmSpeed, zone: 'Z1' },
-          { name: 'Z2 alap (0%)', min: Math.round(mainMin * 0.65), speed: mainSpeed, zone: 'Z2' },
-          { name: 'Kitartás blokk', min: Math.max(5, mainMin - Math.round(mainMin * 0.65)), speed: snapSpeed05(mainSpeed + 0.5), zone: 'Z2' },
-          { name: 'Levezetés', min: 6, speed: coolSpeed, zone: 'Z1' }
+          { name: 'Bemelegítés (0%)', min: warmMin, speed: warmSpeed, zone: 'Z1' },
+          { name: 'Z2 alap (0%)', min: baseMin, speed: mainSpeed, zone: 'Z2' },
+          { name: 'Kitartás blokk', min: sustainMin, speed: snapSpeed05(mainSpeed + 0.5), zone: 'Z2' },
+          { name: 'Levezetés', min: coolMin, speed: coolSpeed, zone: 'Z1' }
         ];
       } else {
-        const mainMin = Math.max(12, totalMin - 10);
+        const warmMin = Math.max(5, Math.round(totalMin * 0.12));
+        const coolMin = Math.max(5, Math.round(totalMin * 0.12));
+        const mainMin = Math.max(5, totalMin - warmMin - coolMin);
         planBlocks = [
-          { name: 'Bemelegítés (0%)', min: 5, speed: warmSpeed, zone: 'Z1' },
+          { name: 'Bemelegítés (0%)', min: warmMin, speed: warmSpeed, zone: 'Z1' },
           { name: 'Aerob alap (0%)', min: mainMin, speed: mainSpeed, zone: 'Z2' },
-          { name: 'Levezetés', min: 5, speed: coolSpeed, zone: 'Z1' }
+          { name: 'Levezetés', min: coolMin, speed: coolSpeed, zone: 'Z1' }
         ];
       }
 
       const estKm = planBlocks.reduce((s, b) => s + (Number(b.speed) * (Number(b.min) / 60)), 0);
       const summary = [
         `Készültség: ${rec.score}/100 (${rec.band}, bizalom: ${rec.confidence})`,
-        `7n napló: ${localLoad.km7d} km (${localLoad.count7d} futás) · Cél: ${goal.targetKm} km/${goal.targetMinutes}p (${weeksLeft} hét)`,
+        `7n napló: ${localLoad.km7d} km (${localLoad.count7d} futás, limit ${weeklyLimit} km) · Cél: ${goal.targetKm} km/${goal.targetMinutes}p (${weeksLeft} hét)`,
         `Becsült táv: ${estKm.toFixed(2)} km · 0.5 km/h FTMS lépésköz · 0% dőlés`,
         rec.reasons.length ? `Jegek: ${rec.reasons.join(', ')}` : 'Kiegyensúlyozott bemenet',
         rec.missing.length ? `Hiányzó (kézzel pótolható): ${rec.missing.join(', ')}` : ''
@@ -1071,18 +1176,24 @@
     function updateDiagUi() { document.getElementById('diag0x2acdCount').textContent = state.diag.pkt2acd; document.getElementById('diag0x2a37Count').textContent = state.diag.pkt2a37; document.getElementById('diagCtrlStatus').textContent = state.diag.ctrlWritable ? 'IGEN' : 'NEM'; document.getElementById('diagLastSpeed').textContent = (state.speed || 0).toFixed(1); document.getElementById('diagRawHex').textContent = `Utolsó 0x2ACD HEX: ${state.diag.lastHex} · 0x2AD9 válasz: ${state.diag.lastCtrlResp}`; updateTuneUi(); }
     async function requestWakeLock() { try { if ('wakeLock' in navigator && !state.wakeLock) { state.wakeLock = await navigator.wakeLock.request('screen'); state.wakeLock.addEventListener('release', () => { state.wakeLock = null; }); } } catch (_) {} }
     async function releaseWakeLock() { try { if (state.wakeLock) { await state.wakeLock.release(); state.wakeLock = null; } } catch (_) {} }
-    function stopTimersAndSession(pillLabel = 'Megállítva') { state.running = false; state.starting = false; state.simActive = false; clearInterval(tickTimer); clearInterval(liveSimTimer); tickTimer = null; liveSimTimer = null; releaseWakeLock(); const pill = document.getElementById('pillState'); pill.textContent = pillLabel; pill.classList.remove('ok'); }
+    function syncStartStopButtons(isRunning) {
+      const btnStart = document.getElementById('btnStart');
+      const btnStop = document.getElementById('btnStop');
+      if (btnStart) btnStart.classList.toggle('is-running', Boolean(isRunning));
+      if (btnStop) btnStop.classList.toggle('is-active-stop', Boolean(isRunning));
+    }
+    function stopTimersAndSession(pillLabel = 'Megállítva') { state.running = false; state.starting = false; state.simActive = false; clearInterval(tickTimer); clearInterval(liveSimTimer); tickTimer = null; liveSimTimer = null; releaseWakeLock(); syncStartStopButtons(false); const pill = document.getElementById('pillState'); pill.textContent = pillLabel; pill.classList.remove('ok'); }
     function resetSessionCounters(reason = '') { stopTimersAndSession('Készenlét'); state.elapsedSec = 0; state.distanceKm = 0; state.kcal = 0; state.hrSamples = []; state.maxHrSeen = 0; state.zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }; state.samples = []; state.lastSampleSec = -1; state.blockIdx = 0; state.blockElapsedSec = 0; state.ftmsDataReceived = false; state.lastHrCtrlAt = 0; state.targetSpeed = Number(state.blocks[0]?.speed) || 8.0; if (!state.ftmsConnected) state.speed = 0; renderHrZones(state.bpm, state.maxHr); updateLiveMetrics(); updateDiagUi(); if (reason) logSvc(`Számlálók nullázva (${reason}).`); }
 
     async function sendFtmsCommand(opCode, extraBytes = []) {
-      if (!state.ftmsConnected || !state.ftmsControlChar) { document.getElementById('gattStatus').textContent = '0x2AD9: nincs vezérlő'; return false; }
+      if (!state.ftmsConnected || !state.ftmsControlChar) { logSvc('0x2AD9: nincs vezérlő'); return false; }
       try {
         if (opCode !== 0x00) await state.ftmsControlChar.writeValue(new Uint8Array([0x00]));
         await state.ftmsControlChar.writeValue(new Uint8Array([opCode, ...extraBytes]));
         const label = opCode === 0x00 ? 'ReqCtrl' : (opCode === 0x07 ? 'Start' : (opCode === 0x08 ? 'Stop' : (opCode === 0x02 ? 'SetSpeed' : `0x${opCode.toString(16)}`)));
-        document.getElementById('gattStatus').textContent = `0x2AD9: ${label} OK · 0x2ACD: ${state.ftmsDataReceived ? 'élő (' + state.diag.pkt2acd + ')' : 'vár'}`;
+        logSvc(`0x2AD9: ${label} OK · 0x2ACD: ${state.ftmsDataReceived ? 'élő (' + state.diag.pkt2acd + ')' : 'vár'}`);
         return true;
-      } catch (e) { document.getElementById('gattStatus').textContent = `0x2AD9 hiba: ${e.message}`; return false; }
+      } catch (e) { logSvc(`0x2AD9 hiba: ${e.message}`); return false; }
     }
     async function sendTargetSpeedKmh(kmh) { const c = Math.max(0.5, Math.min(18, Number(kmh) || 3.0)); const raw = Math.round(c * 100); state.targetSpeed = c; state.speed = c; updateDiagUi(); return sendFtmsCommand(0x02, [raw & 0xff, (raw >> 8) & 0xff]); }
     function parseFtmsTreadmillData(dv) { if (dv.byteLength < 4) return null; const flags = dv.getUint16(0, true); let offset = 2, speedKmh = null, totalDistKm = null, kcal = null; if ((flags & 0x0001) === 0 && offset + 2 <= dv.byteLength) { speedKmh = dv.getUint16(offset, true) * 0.01; offset += 2; } if (flags & 0x0002) offset += 2; if (flags & 0x0004) { if (offset + 3 <= dv.byteLength) totalDistKm = (dv.getUint8(offset) | (dv.getUint8(offset + 1) << 8) | (dv.getUint8(offset + 2) << 16)) / 1000; offset += 3; } if (flags & 0x0008) offset += 4; if (flags & 0x0010) offset += 4; if (flags & 0x0020) offset += 3; if (flags & 0x0040) { if (offset + 2 <= dv.byteLength) kcal = dv.getUint16(offset, true); offset += 5; } return { flags, speedKmh, totalDistKm, kcal }; }
@@ -1179,16 +1290,19 @@
     function renderPlanColumns() {
       const container = document.getElementById('planColumns'); if (!state.blocks.length) { container.innerHTML = '<div class="muted">Nincs blokk.</div>'; return; }
       const maxSpeed = Math.max(14, ...state.blocks.map(b => Number(b.speed) || 8)); let totalSec = 0, doneSec = 0;
+      const blockKm = b => (Number(b.speed) || 8) * ((Number(b.min) || 1) / 60);
       container.innerHTML = state.blocks.map((blk, i) => {
-        const blkSec = Math.max(60, (Number(blk.min) || 1) * 60); totalSec += blkSec;
+        const blkMin = Math.max(1, Number(blk.min) || 1);
+        const blkSec = blkMin * 60; totalSec += blkSec;
         const speed = Number(blk.speed) || 8;
-        const blkTargetKm = speed * (blkSec / 3600);
+        const blkTargetKm = blockKm(blk);
+        const zoneCls = 'zone-' + String(blk.zone || 'Z2').toLowerCase();
         const h = Math.max(22, Math.min(100, Math.round((speed / maxSpeed) * 100)));
-        let cls = 'todo', fill = 0;
+        let cls = 'todo ' + zoneCls, fill = 0;
         if (i < state.blockIdx) {
-          cls = 'done'; fill = 100; doneSec += blkSec;
+          cls = 'done ' + zoneCls; fill = 100; doneSec += blkSec;
         } else if (i === state.blockIdx) {
-          cls = 'active';
+          cls = 'active ' + zoneCls;
           const timePct = Math.max(0, Math.min(1, state.blockElapsedSec / blkSec));
           const liveSpd = Number(state.speed) || 0;
           const distPct = (blkTargetKm > 0 && liveSpd > 0.2) ? Math.max(0, Math.min(1, (liveSpd * (state.blockElapsedSec / 3600)) / blkTargetKm)) : timePct;
@@ -1196,10 +1310,14 @@
           fill = Math.max(0, Math.min(100, Math.round(ratio * 100)));
           doneSec += Math.min(blkSec, state.blockElapsedSec);
         }
-        return `<div class="plan-col"><div class="plan-col-top">${blk.zone} · ${blk.min}p</div><div class="plan-bar-slot"><div class="plan-bar ${cls}" style="height:${h}%;">${cls === 'active' ? `<div class="plan-bar-fill" style="width:${fill}%;"></div>` : ''}<span class="plan-bar-speed">${speed.toFixed(1)}</span></div></div><div class="plan-col-meta">km/h</div></div>`;
+        return `<div class="plan-col"><div class="plan-col-top">${blk.zone} · ${blk.min}p</div><div class="plan-bar-slot"><div class="plan-bar ${cls}" style="height:${h}%;">${cls.includes('active') ? `<div class="plan-bar-fill" style="width:${fill}%;"></div>` : ''}<span class="plan-bar-speed">${speed.toFixed(1)}</span></div></div><div class="plan-col-meta">km/h</div></div>`;
       }).join('');
-      const activeBlk = state.blocks[state.blockIdx] || state.blocks[0], activeSec = Math.max(60, (Number(activeBlk.min) || 1) * 60);
-      document.getElementById('activeBlockTitle').textContent = `Edzésterv · ${activeBlk.name} (${activeBlk.zone})`; document.getElementById('activeBlockLeft').textContent = `Hátra: ${formatMMSS(Math.max(0, activeSec - state.blockElapsedSec))}`;
+      const totalPlanKm = state.blocks.reduce((sum, b) => sum + blockKm(b), 0);
+      const activeBlk = state.blocks[state.blockIdx] || state.blocks[0];
+      const activeSec = Math.max(60, (Number(activeBlk.min) || 1) * 60);
+      const activeBlkKm = blockKm(activeBlk);
+      document.getElementById('activeBlockTitle').textContent = `Edzésterv (${totalPlanKm.toFixed(2)} km) · ${activeBlk.name} (${activeBlkKm.toFixed(2)} km)`;
+      document.getElementById('activeBlockLeft').textContent = `Hátra: ${formatMMSS(Math.max(0, activeSec - state.blockElapsedSec))}`;
       document.getElementById('planProgressText').textContent = `Teljesítés: ${totalSec ? Math.round((doneSec / totalSec) * 100) : 0}%`;
       if (state.autoZoneMode !== 'hr') state.targetSpeed = Number(activeBlk.speed) || 0;
       document.getElementById('kpiTargetSpeed').textContent = Number(state.targetSpeed || activeBlk.speed || 0).toFixed(1);
@@ -1230,7 +1348,7 @@
         else finishPlanAutomatically();
       }
     }
-    function startSessionClock(isSim = false) { state.simActive = isSim; state.running = true; requestWakeLock(); const pill = document.getElementById('pillState'); pill.textContent = isSim ? `Szim ${document.getElementById('liveSimSpeed').value || 5}x` : 'Fut'; pill.classList.add('ok'); if (!isSim && !tickTimer) tickTimer = setInterval(() => { if (!state.running || state.simActive) return; stepSessionSecond(); updateLiveMetrics(); }, 1000); }
+    function startSessionClock(isSim = false) { state.simActive = isSim; state.running = true; syncStartStopButtons(true); requestWakeLock(); const pill = document.getElementById('pillState'); pill.textContent = isSim ? `Szim ${document.getElementById('liveSimSpeed').value || 5}x` : 'Fut'; pill.classList.add('ok'); if (!isSim && !tickTimer) tickTimer = setInterval(() => { if (!state.running || state.simActive) return; stepSessionSecond(); updateLiveMetrics(); }, 1000); }
 
     document.getElementById('btnStart').onclick = async (ev) => { const btn = ev.currentTarget; if (state.running || state.starting) return; state.starting = true; btn.disabled = true; try { if (state.ftmsConnected && !state.simActive) { const started = await sendFtmsCommand(0x07); if (started) { const firstBlk = state.blocks[state.blockIdx] || state.blocks[0]; await sleep(4500); if (document.getElementById('autoSpeedOnBlock')?.checked && firstBlk) await sendTargetSpeedKmh(firstBlk.speed); } } startSessionClock(false); updateLiveMetrics(); } finally { state.starting = false; btn.disabled = false; } };
     document.getElementById('btnStop').onclick = async () => { const canSendStop = state.ftmsConnected && !state.simActive; stopTimersAndSession('Megállítva'); if (canSendStop) await sendFtmsCommand(0x08, [0x01]); updateLiveMetrics(); };
@@ -1399,7 +1517,7 @@
         dev.addEventListener('gattserverdisconnected', () => { state.ftmsConnected = false; state.ftmsControlChar = null; state.ftmsServer = null; state.ftmsSvc = null; state.ftmsDataReceived = false; state.speed = 0; document.getElementById('pillFtms').textContent = 'FS-DD8C74: bontva'; document.getElementById('pillFtms').classList.remove('ok'); updateLiveMetrics(); });
         const srv = await dev.gatt.connect(); state.ftmsServer = srv; const ftmsSvc = await srv.getPrimaryService(0x1826); state.ftmsSvc = ftmsSvc;
         try { state.ftmsControlChar = await ftmsSvc.getCharacteristic(0x2ad9); state.diag.ctrlWritable = true; if (state.ftmsControlChar.properties.indicate || state.ftmsControlChar.properties.notify) { await state.ftmsControlChar.startNotifications(); state.ftmsControlChar.addEventListener('characteristicvaluechanged', ev => { state.diag.lastCtrlResp = dvToHex(ev.target.value); updateDiagUi(); }); } } catch (_) { state.ftmsControlChar = null; }
-        try { const dataCh = await ftmsSvc.getCharacteristic(0x2acd); await dataCh.startNotifications(); dataCh.addEventListener('characteristicvaluechanged', ev => { const parsed = parseFtmsTreadmillData(ev.target.value); if (!parsed) return; state.diag.pkt2acd += 1; state.diag.lastHex = dvToHex(ev.target.value); if (typeof parsed.speedKmh === 'number' && parsed.speedKmh > 0) { state.ftmsDataReceived = true; state.speed = parsed.speedKmh; } else if (typeof parsed.speedKmh === 'number' && state.ftmsDataReceived) state.speed = parsed.speedKmh; if (typeof parsed.totalDistKm === 'number' && parsed.totalDistKm > 0) state.distanceKm = parsed.totalDistKm; if (typeof parsed.kcal === 'number' && parsed.kcal > 0) state.kcal = parsed.kcal; updateLiveMetrics(); }); } catch (e) { document.getElementById('gattStatus').textContent = '0x2ACD hiba: ' + e.message; }
+        try { const dataCh = await ftmsSvc.getCharacteristic(0x2acd); await dataCh.startNotifications(); dataCh.addEventListener('characteristicvaluechanged', ev => { const parsed = parseFtmsTreadmillData(ev.target.value); if (!parsed) return; state.diag.pkt2acd += 1; state.diag.lastHex = dvToHex(ev.target.value); if (typeof parsed.speedKmh === 'number' && parsed.speedKmh > 0) { state.ftmsDataReceived = true; state.speed = parsed.speedKmh; } else if (typeof parsed.speedKmh === 'number' && state.ftmsDataReceived) state.speed = parsed.speedKmh; if (typeof parsed.totalDistKm === 'number' && parsed.totalDistKm > 0) state.distanceKm = parsed.totalDistKm; if (typeof parsed.kcal === 'number' && parsed.kcal > 0) state.kcal = parsed.kcal; updateLiveMetrics(); }); } catch (e) { logSvc('0x2ACD hiba: ' + e.message); }
         state.ftmsConnected = true; document.getElementById('btnFtms').classList.add('connected'); document.getElementById('btnFtms').textContent = 'Futópad (csatlakozva)'; document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK'; document.getElementById('pillFtms').classList.add('ok'); updateLiveMetrics();
       } catch (e) { logSvc('FTMS hiba: ' + e.message); }
     };
