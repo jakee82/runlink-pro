@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RunLink Pro v2.17.4</title>
+  <title>RunLink Pro v2.17.5</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
@@ -140,7 +140,7 @@
   <div class="app">
     <div class="topbar">
       <div class="row" style="gap:8px;">
-        <strong>RunLink Pro v2.17.4</strong>
+        <strong>RunLink Pro v2.17.5</strong>
         <button class="mini-btn" id="btnSwitchUser">Profil: --</button>
       </div>
       <div class="pills">
@@ -1281,7 +1281,7 @@
       else if (speedRatio <= 1.35) score -= 12;
       else score -= Math.min(40, Math.round((speedRatio - 1.35) * 55));
 
-      // 2) Táv-ugrás a eddigi legjobb futáshoz képest
+      // 2) Táv-ugrás az eddigi legjobb futáshoz képest
       const distGap = Math.max(0, km - bestKm);
       score -= Math.min(22, Math.round(distGap * 4));
 
@@ -1292,6 +1292,13 @@
 
       // 4) Készültségi / regenerációs hatás
       score += Math.round((rec.score - 65) * 0.25);
+
+      // 5) Monotonitás- és állóképességi korrekció: hosszabb célidő azonos távon ne rontsa a % -ot
+      const baseMinForKm = (km / Math.max(4.0, baseKmh)) * 60;
+      if (mins > baseMinForKm) {
+        const extraRatio = Math.min(1, (mins - baseMinForKm) / Math.max(10, baseMinForKm));
+        score += Math.round(extraRatio * 12);
+      }
 
       const pct = Math.max(5, Math.min(99, Math.round(score)));
       let note = 'reális, fokozatos építéssel tartós';
