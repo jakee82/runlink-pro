@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RunLink Pro v2.17.12</title>
+  <title>RunLink Pro v2.17.13</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
@@ -30,10 +30,10 @@
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: radial-gradient(circle at 50% -10%, rgba(56, 189, 248, 0.08), transparent 45%), var(--bg);
       color: var(--text);
-      padding: 12px 12px calc(94px + env(safe-area-inset-bottom));
+      padding: 8px 8px calc(68px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
-    .app { max-width: 820px; margin: 0 auto; display: grid; gap: 12px; }
+    .app { max-width: 820px; margin: 0 auto; display: grid; gap: 7px; }
 
     /* Topbar */
     .topbar {
@@ -58,7 +58,7 @@
     @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius-card); padding: 14px; display: grid; gap: 10px;
+      border-radius: 13px; padding: 9px 10px; display: grid; gap: 6px;
       box-shadow: var(--shadow);
     }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -85,14 +85,14 @@
     .tune-btns button { padding: 7px 8px; font-size: 14px; border-radius: 10px; }
     .hr-zone-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
     #hrZoneLabel { flex: 1; min-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
-    .hero-row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; align-items: center; margin: 2px 0 4px; }
+    .hero-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px; align-items: center; margin: 0; }
     .hr-hero {
-      text-align: center; font-size: 54px; font-weight: 800; line-height: 1; margin: 0;
-      background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 15px; padding: 12px 8px;
+      text-align: center; font-size: 32px; font-weight: 800; line-height: 1; margin: 0;
+      background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 12px; padding: 6px 6px;
       font-variant-numeric: tabular-nums;
       transition: border-color .2s ease, background .2s ease, color .2s ease;
     }
-    .hr-hero small { font-size: 17px; color: var(--muted); font-weight: 600; }
+    .hr-hero small { font-size: 12px; color: var(--muted); font-weight: 600; }
     .hr-hero.zone-alert-blink { animation: hrBlink 0.9s infinite; }
     @keyframes hrBlink {
       0%, 100% { border-color: #ef4444; background: rgba(239, 68, 68, 0.22); color: #fca5a5; box-shadow: 0 0 18px rgba(239, 68, 68, 0.5); }
@@ -100,20 +100,33 @@
     }
     .speed-hero {
       text-align: center; background: var(--surface-2);
-      border: 1.5px solid rgba(56, 189, 248, 0.65); border-radius: 15px; padding: 12px 6px;
+      border: 1.5px solid rgba(56, 189, 248, 0.65); border-radius: 12px; padding: 6px 6px;
     }
-    .speed-hero .val { font-size: 38px; font-weight: 800; color: var(--accent); line-height: 1.05; font-variant-numeric: tabular-nums; }
-    .speed-hero .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; font-weight: 600; }
+    .speed-hero .val { font-size: 26px; font-weight: 800; color: var(--accent); line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .speed-hero .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 1px; font-weight: 600; }
+
+    /* Compact Live Telemetry Strip */
+    .live-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .live-chip {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 5px 6px; text-align: center;
+    }
+    .live-chip .v { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .live-chip .l { font-size: 9.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .live-eta-badge {
+      color: #f8fafc; background: rgba(20, 184, 166, 0.22); border: 1px solid #14b8a6;
+      padding: 3px 9px; border-radius: 999px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
 
     /* Zone Bar */
-    .zone-bar-wrap { position: relative; padding: 6px 0; margin-top: 10px; }
-    .zone-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; height: 24px; border-radius: 12px; overflow: visible; }
-    .zone-seg { border-radius: 8px; opacity: 0.25; transition: opacity .25s ease, transform .25s ease, box-shadow .25s ease; position: relative; }
+    .zone-bar-wrap { position: relative; padding: 4px 0; margin-top: 4px; }
+    .zone-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; height: 14px; border-radius: 9px; overflow: visible; }
+    .zone-seg { border-radius: 6px; opacity: 0.25; transition: opacity .25s ease, transform .25s ease, box-shadow .25s ease; position: relative; }
     .z1 { background: #3b82f6; } .z2 { background: #22c55e; } .z3 { background: #eab308; } .z4 { background: #f97316; } .z5 { background: #ef4444; }
-    .zone-seg.target { opacity: 1; box-shadow: 0 0 0 2px #f8fafc, 0 0 14px rgba(248, 250, 252, 0.35); transform: scaleY(1.1); z-index: 2; }
-    .zone-seg.target::after { content: 'CÉL'; position: absolute; top: -19px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: #f8fafc; letter-spacing: 0.04em; background: var(--bg); padding: 1px 6px; border-radius: 5px; border: 1px solid #f8fafc; }
-    .zone-marker { position: absolute; top: 0; width: 5px; height: 36px; background: #fff; border-radius: 3px; transform: translateX(-50%); box-shadow: 0 0 10px rgba(255,255,255,.9); transition: left .25s ease; z-index: 3; }
-    .zone-ticks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 8px; font-size: 11.5px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+    .zone-seg.target { opacity: 1; box-shadow: 0 0 0 1.5px #f8fafc, 0 0 10px rgba(248, 250, 252, 0.35); transform: scaleY(1.1); z-index: 2; }
+    .zone-seg.target::after { content: 'CÉL'; position: absolute; top: -15px; left: 50%; transform: translateX(-50%); font-size: 8.5px; font-weight: 800; color: #f8fafc; letter-spacing: 0.03em; background: var(--bg); padding: 0 4px; border-radius: 4px; border: 1px solid #f8fafc; }
+    .zone-marker { position: absolute; top: 0; width: 4px; height: 22px; background: #fff; border-radius: 2px; transform: translateX(-50%); box-shadow: 0 0 8px rgba(255,255,255,.9); transition: left .25s ease; z-index: 3; }
+    .zone-ticks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 5px; font-size: 10px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
     .zone-ticks .active-z { color: var(--text); font-weight: 800; }
     .zone-ticks .target-z { color: var(--accent); font-weight: 800; }
     .mode-select { padding: 6px 10px; font-size: 12px; border-radius: 10px; background: var(--surface-2); border-color: var(--border-strong); }
@@ -125,9 +138,9 @@
     .plan-legend span { display: inline-flex; align-items: center; gap: 5px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .dot.done { background: var(--green-bright); } .dot.active { background: var(--accent); } .dot.todo { background: #334155; }
-    .plan-columns { display: flex; align-items: flex-end; gap: 8px; min-height: 138px; padding: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; overflow-x: auto; }
+    .plan-columns { display: flex; align-items: flex-end; gap: 6px; min-height: 92px; padding: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; overflow-x: auto; }
     .plan-col { flex: 1 1 0; min-width: 68px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .plan-bar-slot { width: 100%; height: 86px; display: flex; align-items: flex-end; }
+    .plan-bar-slot { width: 100%; height: 54px; display: flex; align-items: flex-end; }
     .plan-bar { width: 100%; border-radius: 9px 9px 5px 5px; position: relative; overflow: hidden; border: 1px solid #334155; background: #1e293b; transition: height .25s ease, border-color .2s ease; display: flex; align-items: center; justify-content: center; }
     .plan-bar.zone-z1 { background: linear-gradient(180deg, #60a5fa, #2563eb); border-color: #93c5fd; }
     .plan-bar.zone-z2 { background: linear-gradient(180deg, #4ade80, #16a34a); border-color: #86efac; }
@@ -239,7 +252,7 @@
   <div class="app">
     <div class="topbar">
       <div class="row" style="gap:8px;">
-        <strong>RunLink Pro v2.17.12</strong>
+        <strong>RunLink Pro v2.17.13</strong>
         <button class="mini-btn" id="btnSwitchUser">Profil: --</button>
       </div>
       <div class="pills">
@@ -253,14 +266,11 @@
       <div class="card">
         <div class="hr-zone-top">
           <span id="hrZoneLabel">ZÓNA -- · KÉSZENLÉT</span>
-          <label class="row" style="gap:6px;margin:0;">
-            <span>Auto zónakövetés:</span>
-            <select id="autoZoneMode" class="mode-select">
-              <option value="speed" selected>Sebesség alapján</option>
-              <option value="hr">Pulzus alapján</option>
-              <option value="off">Ki</option>
-            </select>
-          </label>
+          <select id="autoZoneMode" class="mode-select" aria-label="Auto zónakövetés">
+            <option value="speed" selected>Auto: Sebesség</option>
+            <option value="hr">Auto: Pulzus</option>
+            <option value="off">Auto: Ki</option>
+          </select>
         </div>
         <div class="hero-row">
           <div class="hr-hero" id="hrHeroBox"><span id="hrHeroBpm">--</span> <small>bpm</small></div>
@@ -271,47 +281,47 @@
           <div class="zone-marker" id="zoneMarker" style="left: 0%;"></div>
         </div>
         <div class="zone-ticks" id="zoneTicks"></div>
+        <div class="live-strip">
+          <div class="live-chip"><div class="v" id="kpiZoneNow">--</div><div class="l">Zóna</div></div>
+          <div class="live-chip"><div class="v" id="kpiZoneDelta">--</div><div class="l">Eltérés</div></div>
+          <div class="live-chip"><div class="v" id="kpiAvgHr">--</div><div class="l">Átl HR</div></div>
+          <div class="live-chip"><div class="v" id="kpiMaxHr">--</div><div class="l">Max HR</div></div>
+        </div>
         <div class="zone-alert" id="zoneAlert"></div>
       </div>
 
       <div class="card">
-        <div class="plan-head"><strong id="activeBlockTitle">Edzésterv (0.00 km) · Bemelegítés (0.00 km)</strong><div class="plan-legend"><span><i class="dot done"></i>Teljesített</span><span><i class="dot active"></i>Aktív</span><span><i class="dot todo"></i>Hátralévő</span></div></div>
+        <div class="plan-head">
+          <strong id="activeBlockTitle" style="font-size:12.5px;">Edzésterv (0.00 km) · Bemelegítés</strong>
+          <span class="live-eta-badge">Terv vége: <span id="kpiEta">--:--</span></span>
+        </div>
         <div class="plan-columns" id="planColumns"></div>
-        <div class="row" style="justify-content:space-between;align-items:baseline;"><span id="planProgressText" style="color:#2dd4bf;font-size:15px;font-weight:800;">Teljesítés: 0%</span><span id="activeBlockLeft" style="color:#2dd4bf;font-size:15px;font-weight:800;">Hátra: --:--</span></div>
-        <div class="row" style="justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;"><span class="muted" id="zoneTimeSummary">Zónaidő: Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</span><span class="muted">Terv vége: <b id="kpiEta">--:--</b></span></div>
+        <div class="row" style="justify-content:space-between;align-items:baseline;">
+          <span id="planProgressText" style="color:#2dd4bf;font-size:13px;font-weight:800;">Teljesítés: 0%</span>
+          <span id="activeBlockLeft" style="color:#2dd4bf;font-size:13px;font-weight:800;">Hátra: --:--</span>
+        </div>
+        <div class="live-strip">
+          <div class="live-chip"><div class="v" id="kpiTime">00:00</div><div class="l">Idő</div></div>
+          <div class="live-chip"><div class="v" id="kpiDist">0.00</div><div class="l">Táv (km)</div></div>
+          <div class="live-chip"><div class="v" id="kpiSpeed">0.0</div><div class="l" id="lblSpeedSource">km/h</div></div>
+          <div class="live-chip"><div class="v" id="kpiPace">--:--</div><div class="l">Tempó</div></div>
+        </div>
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted" id="zoneTimeSummary" style="font-size:10.5px;">Z1 0s · Z2 0s · Z3 0s · Z4 0s · Z5 0s</span>
+          <span class="muted" style="font-size:10.5px;"><b id="kpiKcal">0</b> kcal · Átl <b id="kpiAvgSpeed">0.0</b></span>
+        </div>
       </div>
 
-      <div class="grid-3">
-        <button class="btn-start-teal" id="btnStart">Indítás</button>
-        <button class="btn-stop-muted" id="btnStop">Megállítás</button>
-        <button id="btnResetModal">Nullázás / Újratöltés</button>
+      <div class="grid-3" style="gap:6px;">
+        <button class="btn-start-teal" id="btnStart" style="padding:8px 6px;font-size:13px;">Indítás</button>
+        <button class="btn-stop-muted" id="btnStop" style="padding:8px 6px;font-size:13px;">Megállítás</button>
+        <button id="btnResetModal" style="padding:8px 6px;font-size:12px;">Nullázás</button>
       </div>
 
-      <div class="grid-4">
-        <div class="kpi"><div class="val" id="kpiTime">00:00</div><div class="lbl">Idő</div></div>
-        <div class="kpi"><div class="val" id="kpiDist">0.00</div><div class="lbl">Táv (km)</div></div>
-        <div class="kpi"><div class="val" id="kpiAvgHr">--</div><div class="lbl">Átlag HR</div></div>
-        <div class="kpi"><div class="val" id="kpiKcal">0</div><div class="lbl">kcal</div></div>
+      <div class="grid-2" style="gap:6px;">
+        <button class="ble-btn" id="btnFtms" style="padding:8px 8px;font-size:12px;">Futópad (BLE)</button>
+        <button class="ble-btn" id="btnHr" style="padding:8px 8px;font-size:12px;">Pulzus (BLE)</button>
       </div>
-
-      <div class="grid-3">
-        <div class="kpi"><div class="val" id="kpiSpeed">0.0</div><div class="lbl" id="lblSpeedSource">km/h (kész)</div></div>
-        <div class="kpi"><div class="val" id="kpiPace">--:--</div><div class="lbl">Tempó (/km)</div></div>
-        <div class="kpi"><div class="val" id="kpiMaxHr">--</div><div class="lbl">Max HR</div></div>
-      </div>
-
-      <div class="grid-3">
-        <div class="kpi"><div class="val" id="kpiZoneNow">--</div><div class="lbl">Aktív zóna</div></div>
-        <div class="kpi"><div class="val" id="kpiZoneDelta">--</div><div class="lbl">Zónaeltérés</div></div>
-        <div class="kpi"><div class="val" id="kpiAvgSpeed">0.0</div><div class="lbl">Átlag km/h</div></div>
-      </div>
-
-      <div class="grid-2">
-        <button class="ble-btn" id="btnFtms">Futópad (nincs csatlakozva)</button>
-        <button class="ble-btn" id="btnHr">Pulzus (nincs csatlakozva)</button>
-      </div>
-
-
     </section>
 
     <section class="view" id="view-health">
@@ -1332,7 +1342,7 @@
       document.getElementById('lblSpeedSource').textContent = state.ftmsConnected ? (state.ftmsDataReceived ? 'km/h (BLE)' : (fallbackOn ? 'km/h (terv)' : 'km/h (BLE vár)')) : (state.simActive ? 'km/h (SIM)' : 'km/h (kész)');
       document.getElementById('kpiSpeed').textContent = (displaySpeed || 0).toFixed(1); document.getElementById('kpiPace').textContent = formatPace(displaySpeed); document.getElementById('kpiDist').textContent = state.distanceKm.toFixed(2);
       document.getElementById('kpiTime').textContent = formatMMSS(state.elapsedSec); document.getElementById('kpiKcal').textContent = Math.round(state.kcal); document.getElementById('kpiAvgSpeed').textContent = avgSpeed.toFixed(1);
-      const z = state.zoneSec; document.getElementById('zoneTimeSummary').textContent = `Zónaidő: Z1 ${z.Z1}s · Z2 ${z.Z2}s · Z3 ${z.Z3}s · Z4 ${z.Z4}s · Z5 ${z.Z5}s`;
+      const z = state.zoneSec; document.getElementById('zoneTimeSummary').textContent = `Z1 ${z.Z1}s · Z2 ${z.Z2}s · Z3 ${z.Z3}s · Z4 ${z.Z4}s · Z5 ${z.Z5}s`;
       renderPlanColumns(); updateDiagUi();
     }
 
@@ -1518,16 +1528,16 @@
         const srv = await dev.gatt.connect(); state.ftmsServer = srv; const ftmsSvc = await srv.getPrimaryService(0x1826); state.ftmsSvc = ftmsSvc;
         try { state.ftmsControlChar = await ftmsSvc.getCharacteristic(0x2ad9); state.diag.ctrlWritable = true; if (state.ftmsControlChar.properties.indicate || state.ftmsControlChar.properties.notify) { await state.ftmsControlChar.startNotifications(); state.ftmsControlChar.addEventListener('characteristicvaluechanged', ev => { state.diag.lastCtrlResp = dvToHex(ev.target.value); updateDiagUi(); }); } } catch (_) { state.ftmsControlChar = null; }
         try { const dataCh = await ftmsSvc.getCharacteristic(0x2acd); await dataCh.startNotifications(); dataCh.addEventListener('characteristicvaluechanged', ev => { const parsed = parseFtmsTreadmillData(ev.target.value); if (!parsed) return; state.diag.pkt2acd += 1; state.diag.lastHex = dvToHex(ev.target.value); if (typeof parsed.speedKmh === 'number' && parsed.speedKmh > 0) { state.ftmsDataReceived = true; state.speed = parsed.speedKmh; } else if (typeof parsed.speedKmh === 'number' && state.ftmsDataReceived) state.speed = parsed.speedKmh; if (typeof parsed.totalDistKm === 'number' && parsed.totalDistKm > 0) state.distanceKm = parsed.totalDistKm; if (typeof parsed.kcal === 'number' && parsed.kcal > 0) state.kcal = parsed.kcal; updateLiveMetrics(); }); } catch (e) { logSvc('0x2ACD hiba: ' + e.message); }
-        state.ftmsConnected = true; document.getElementById('btnFtms').classList.add('connected'); document.getElementById('btnFtms').textContent = 'Futópad (csatlakozva)'; document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK'; document.getElementById('pillFtms').classList.add('ok'); updateLiveMetrics();
+        state.ftmsConnected = true; document.getElementById('btnFtms').classList.add('connected'); document.getElementById('btnFtms').textContent = 'Futópad: OK'; document.getElementById('pillFtms').textContent = 'FS-DD8C74: OK'; document.getElementById('pillFtms').classList.add('ok'); updateLiveMetrics();
       } catch (e) { logSvc('FTMS hiba: ' + e.message); }
     };
     document.getElementById('btnHr').onclick = async () => {
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }] }); state.hrDevice = dev; state.diag.pkt2a37 = 0;
-        dev.addEventListener('gattserverdisconnected', () => { state.hrConnected = false; state.bpm = null; document.getElementById('btnHr').classList.remove('connected'); document.getElementById('btnHr').textContent = 'Pulzus (nincs csatlakozva)'; document.getElementById('pillHr').textContent = 'Forerunner: bontva'; document.getElementById('pillHr').classList.remove('ok'); renderHrZones(null, state.maxHr); });
+        dev.addEventListener('gattserverdisconnected', () => { state.hrConnected = false; state.bpm = null; document.getElementById('btnHr').classList.remove('connected'); document.getElementById('btnHr').textContent = 'Pulzus (BLE)'; document.getElementById('pillHr').textContent = 'Forerunner: bontva'; document.getElementById('pillHr').classList.remove('ok'); renderHrZones(null, state.maxHr); });
         const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService(0x180d); const ch = await svc.getCharacteristic(0x2a37); await ch.startNotifications();
         ch.addEventListener('characteristicvaluechanged', ev => { const f = ev.target.value.getUint8(0); state.diag.pkt2a37 += 1; renderHrZones((f & 1) ? ev.target.value.getUint16(1, true) : ev.target.value.getUint8(1), state.maxHr); updateDiagUi(); });
-        state.hrConnected = true; document.getElementById('btnHr').classList.add('connected'); document.getElementById('btnHr').textContent = 'Pulzus (csatlakozva)'; document.getElementById('pillHr').textContent = 'Forerunner: OK'; document.getElementById('pillHr').classList.add('ok');
+        state.hrConnected = true; document.getElementById('btnHr').classList.add('connected'); document.getElementById('btnHr').textContent = 'Pulzus: OK'; document.getElementById('pillHr').textContent = 'Forerunner: OK'; document.getElementById('pillHr').classList.add('ok');
       } catch (e) { logSvc('HR hiba: ' + e.message); }
     };
 
