@@ -274,7 +274,7 @@
         </div>
         <div class="hero-row">
           <div class="hr-hero" id="hrHeroBox"><span id="hrHeroBpm">--</span> <small>bpm</small></div>
-          <div class="speed-hero"><div class="val" id="kpiTargetSpeed">8.0</div><div class="lbl">Kért km/h</div></div>
+          <div class="speed-hero"><div class="val" id="kpiTargetSpeed">--</div><div class="lbl">Kért km/h</div></div>
         </div>
         <div class="zone-bar-wrap">
           <div class="zone-bar" id="zoneBar"><div class="zone-seg z1" data-z="1"></div><div class="zone-seg z2" data-z="2"></div><div class="zone-seg z3" data-z="3"></div><div class="zone-seg z4" data-z="4"></div><div class="zone-seg z5" data-z="5"></div></div>
@@ -479,9 +479,9 @@
         <div class="muted" id="manualBlockOverrideHint">Alapból inaktív: a Javasolt terv önállóan generál (a Z1 bemelegítés kíméletes), a kézi blokkok csak bekapcsolt kapcsolóval írják felül.</div>
         <div class="adv-controls disabled" id="manualBlockControls">
         <div class="row">
-          <input id="blockName" placeholder="Blokk neve" style="flex:2;min-width:130px;" /><input id="blockMin" type="number" value="5" min="1" style="width:76px;" />
-          <input id="blockSpeed" type="number" value="10.5" step="0.5" min="1" max="25" style="width:88px;" />
-          <select id="blockZone"><option>Z1</option><option selected>Z2</option><option>Z3</option><option>Z4</option><option>Z5</option></select>
+          <input id="blockName" placeholder="" style="flex:2;min-width:130px;" /><input id="blockMin" type="number" value="" placeholder="perc" min="1" style="width:76px;" />
+          <input id="blockSpeed" type="number" value="" placeholder="km/h" step="0.5" min="1" max="25" style="width:88px;" />
+          <select id="blockZone"><option value="" selected disabled>Zóna</option><option>Z1</option><option>Z2</option><option>Z3</option><option>Z4</option><option>Z5</option></select>
           <button class="green" id="btnAddBlock">+ Blokk</button><button id="btnCancelEditBlock" style="display:none;">Mégse</button>
         </div>
         <div id="blockList"></div>
@@ -618,7 +618,7 @@
     let activeUser = null;
     const uKey = name => `runlink_u_${encodeURIComponent(name.toLowerCase())}`;
     const state = {
-      maxHr: 185, targetZone: 2, autoZoneMode: 'speed', hrCooldownMs: 12000, hrStepKmh: 0.5, hrZoneBias: 0, bpm: null, speed: 0, targetSpeed: 7.0, distanceKm: 0, elapsedSec: 0, running: false, starting: false, simActive: false, ftmsConnected: false, hrConnected: false, ftmsDataReceived: false,
+      maxHr: 179, targetZone: null, autoZoneMode: 'off', hrCooldownMs: 12000, hrStepKmh: 0.5, hrZoneBias: 0, bpm: null, speed: 0, targetSpeed: 7.0, distanceKm: 0, elapsedSec: 0, running: false, starting: false, simActive: false, ftmsConnected: false, hrConnected: false, ftmsDataReceived: false,
       saving: false, lastSaveHash: '', lastSaveAt: 0, lastHrCtrlAt: 0, lastSampleSec: -1, hrSamples: [], maxHrSeen: 0, kcal: 0, zoneSec: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }, samples: [],
       age: null, maxHrManualOverride: false, health: { ...DEFAULT_HEALTH }, manualEdit: { active: false, draft: null, snapshotBefore: null, syncedKeys: [] }, proposedPlan: null, blocks: [], savedPlans: [],
       activePlanId: 'default-base', editingBlockIdx: null, blockIdx: 0, blockElapsedSec: 0, ftmsDevice: null, hrDevice: null, ftmsServer: null, ftmsSvc: null, ftmsControlChar: null, wakeLock: null,
@@ -649,7 +649,7 @@
       state.savedPlans = Array.isArray(raw.savedPlans) ? raw.savedPlans : [];
       state.activePlanId = state.savedPlans[0]?.id || null;
       resetSessionCounters('');
-      renderBlocks(); renderProposedPlan(); renderHrZones(null, state.maxHr); renderHealthView(); renderLogs(); setTimeout(() => generatePlannerProposal(false), 120);
+      renderBlocks(); renderProposedPlan(); renderHrZones(null, state.maxHr); renderHealthView(); renderLogs();
     }
     function persistUserState() {
       if (!activeUser) return;
@@ -956,7 +956,7 @@
     function renderProposedPlan() {
       if (state.manualBlockOverride) { setProposedPlanInactive(true); return; }
       const p = state.proposedPlan, titleEl = document.getElementById('proposedPlanTitle'), pill = document.getElementById('proposedPlanPill'), meta = document.getElementById('proposedPlanMeta'), box = document.getElementById('proposedPlanBlocks'), btn = document.getElementById('btnApproveProposedPlan');
-      if (!p || !Array.isArray(p.blocks) || !p.blocks.length) { titleEl.innerHTML = 'Javasolt terv'; pill.textContent = 'Nincs új javaslat'; pill.classList.remove('ok', 'pending'); meta.textContent = 'A reggeli JSON-importtal betöltött javasolt terv itt jelenik meg jóváhagyásra.'; box.innerHTML = ''; btn.disabled = true; return; }
+      if (!p || !Array.isArray(p.blocks) || !p.blocks.length) { titleEl.innerHTML = 'Javasolt terv'; pill.textContent = 'Inaktív'; pill.classList.remove('ok', 'pending'); meta.textContent = 'A javasolt terv rejtve van. Kattints a „Terv generálása most” gombra a létrehozásához.'; box.innerHTML = ''; btn.disabled = true; const expBtn = document.getElementById('btnExportApprovedForWatch'); if (expBtn) expBtn.style.display = 'none'; btn.style.display = 'none'; return; } else { const expBtn = document.getElementById('btnExportApprovedForWatch'); if (expBtn) expBtn.style.display = ''; btn.style.display = ''; }
       const isApproved = Boolean(p.approved);
       titleEl.innerHTML = isApproved ? 'Javasolt terv' : '<span class="plan-warn-ico">⚠</span>Javasolt terv';
       pill.textContent = isApproved ? 'Jóváhagyott' : 'Jóváhagyásra vár';
@@ -1016,11 +1016,25 @@
       return s.includes('garmin') || s.includes('api') || s.includes('sync');
     }
 
+    function hasAnyHealthInput(h) {
+      if (!h) return false;
+      const keys = ['restingHr','hrv','bodyBattery','sleepHours','sleepScore','stress','readiness','steps','activeMin','spo2','vo2Max','weightKg','fitnessAge','load7d','trainingStatus','hrvStatus'];
+      return keys.some(k => h[k] !== null && h[k] !== undefined && h[k] !== '');
+    }
     function computeHealthDerived(h) {
-      const estReadiness = h.readiness != null ? h.readiness : Math.max(20, Math.min(95, Math.round((Number(h.bodyBattery) || 60) * 0.5 + (Number(h.sleepScore) || 70) * 0.35 + (100 - (Number(h.stress) || 35)) * 0.15)));
-      const estLoad = h.load7d != null ? h.load7d : Math.max(0, Math.round((Number(h.activeMin) || 0) * 3 + (Number(h.steps) || 0) * 0.005));
-      const estStatus = h.trainingStatus || (estReadiness >= 75 ? 'Produktív' : (estReadiness >= 50 ? 'Fenntartó' : 'Regeneráló'));
-      return { estReadiness, estLoad, estStatus };
+      const hasData = hasAnyHealthInput(h);
+      const hasInputsForReadiness = (h && (h.bodyBattery != null && h.bodyBattery !== '' || h.sleepScore != null && h.sleepScore !== '' || h.stress != null && h.stress !== ''));
+      const estReadiness = (h && h.readiness != null && h.readiness !== '')
+        ? h.readiness
+        : (hasInputsForReadiness ? Math.max(20, Math.min(95, Math.round((Number(h.bodyBattery) || 60) * 0.5 + (Number(h.sleepScore) || 70) * 0.35 + (100 - (Number(h.stress) || 35)) * 0.15))) : '--');
+      const hasInputsForLoad = (h && ((h.activeMin != null && h.activeMin !== '') || (h.steps != null && h.steps !== '')));
+      const estLoad = (h && h.load7d != null && h.load7d !== '')
+        ? h.load7d
+        : (hasInputsForLoad ? Math.max(0, Math.round((Number(h.activeMin) || 0) * 3 + (Number(h.steps) || 0) * 0.005)) : '--');
+      const estStatus = (h && h.trainingStatus)
+        ? h.trainingStatus
+        : (typeof estReadiness === 'number' ? (estReadiness >= 75 ? 'Produktív' : (estReadiness >= 50 ? 'Fenntartó' : 'Regeneráló')) : '--');
+      return { estReadiness, estLoad, estStatus, hasData };
     }
 
     function renderHealthView() {
@@ -1218,7 +1232,7 @@
       if (btnStop) btnStop.classList.toggle('is-active-stop', Boolean(isRunning));
     }
     function stopTimersAndSession(pillLabel = 'Megállítva') { state.running = false; state.starting = false; state.simActive = false; clearInterval(tickTimer); clearInterval(liveSimTimer); tickTimer = null; liveSimTimer = null; releaseWakeLock(); syncStartStopButtons(false); const pill = document.getElementById('pillState'); pill.textContent = pillLabel; pill.classList.remove('ok'); }
-    function resetSessionCounters(reason = '') { stopTimersAndSession('Készenlét'); state.elapsedSec = 0; state.distanceKm = 0; state.kcal = 0; state.hrSamples = []; state.maxHrSeen = 0; state.zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }; state.samples = []; state.lastSampleSec = -1; state.blockIdx = 0; state.blockElapsedSec = 0; state.ftmsDataReceived = false; state.lastHrCtrlAt = 0; state.targetSpeed = Number(state.blocks[0]?.speed) || 8.0; if (!state.ftmsConnected) state.speed = 0; renderHrZones(state.bpm, state.maxHr); updateLiveMetrics(); updateDiagUi(); if (reason) logSvc(`Számlálók nullázva (${reason}).`); }
+    function resetSessionCounters(reason = '') { stopTimersAndSession('Készenlét'); state.elapsedSec = 0; state.distanceKm = 0; state.kcal = 0; state.hrSamples = []; state.maxHrSeen = 0; state.zoneSec = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 }; state.samples = []; state.lastSampleSec = -1; state.blockIdx = 0; state.blockElapsedSec = 0; state.ftmsDataReceived = false; state.lastHrCtrlAt = 0; state.targetSpeed = state.blocks.length ? (Number(state.blocks[0]?.speed) || null) : null; if (!state.ftmsConnected) state.speed = 0; renderHrZones(state.bpm, state.maxHr); updateLiveMetrics(); updateDiagUi(); if (reason) logSvc(`Számlálók nullázva (${reason}).`); }
 
     async function sendFtmsCommand(opCode, extraBytes = []) {
       if (!state.ftmsConnected || !state.ftmsControlChar) { logSvc('0x2AD9: nincs vezérlő'); return false; }
@@ -1290,7 +1304,7 @@
       if (!el) return;
       const { effective, sourceLabel, hasSyncedMax } = resolveEffectiveMaxHr(state.maxHr);
       const zNames = { 1: 'Z1 (Regeneráló)', 2: 'Z2 (Aerob alap)', 3: 'Z3 (Tempó)', 4: 'Z4 (Küszöb)', 5: 'Z5 (Max)' };
-      const zLabel = zNames[state.targetZone] || `Z${state.targetZone}`;
+      const zLabel = state.targetZone ? (zNames[state.targetZone] || `Z${state.targetZone}`) : 'Nincs célzóna';
       const rhr = Number(state.health?.restingHr);
       const hrrNote = (Number.isFinite(rhr) && rhr > 30) ? ` · HRR RHR ${rhr}` : '';
       el.textContent = `Becsült max. pulzus: ${effective} bpm (${sourceLabel}${hrrNote}) · Célzóna: ${zLabel}`;
@@ -1309,8 +1323,8 @@
       const idx = valid ? getZoneIndex(bpm, maxHr) : 0, currentZ = idx + 1;
       if (valid) { state.hrSamples.push(bpm); if (bpm > state.maxHrSeen) state.maxHrSeen = bpm; }
       document.getElementById('hrHeroBpm').textContent = valid ? bpm : '--'; document.getElementById('hrZoneLabel').textContent = valid ? `${names[idx]} · ${bpm} bpm` : 'ZÓNA -- · KÉSZENLÉT';
-      document.getElementById('zoneMarker').style.left = `${pct}%`; document.querySelectorAll('#zoneBar .zone-seg').forEach(seg => seg.classList.toggle('target', Number(seg.dataset.z) === state.targetZone));
-      document.getElementById('zoneTicks').innerHTML = cuts.map((v, i) => `<div class="${[valid && i === idx ? 'active-z' : '', (i + 1) === state.targetZone ? 'target-z' : ''].join(' ').trim()}">Z${i+1}<br><b>${i === 4 ? v + '+' : v}</b></div>`).join('');
+      document.getElementById('zoneMarker').style.left = `${pct}%`; document.querySelectorAll('#zoneBar .zone-seg').forEach(seg => seg.classList.toggle('target', Boolean(state.targetZone) && Number(seg.dataset.z) === state.targetZone));
+      document.getElementById('zoneTicks').innerHTML = cuts.map((v, i) => `<div class="${[valid && i === idx ? 'active-z' : '', (state.targetZone && (i + 1) === state.targetZone) ? 'target-z' : ''].join(' ').trim()}">Z${i+1}<br><b>${i === 4 ? v + '+' : v}</b></div>`).join('');
       const avgHr = state.hrSamples.length ? Math.round(state.hrSamples.reduce((a, b) => a + b, 0) / state.hrSamples.length) : 0;
       document.getElementById('kpiAvgHr').textContent = avgHr || '--'; document.getElementById('kpiMaxHr').textContent = state.maxHrSeen || '--'; document.getElementById('kpiZoneNow').textContent = valid ? `Z${currentZ}` : '--';
       const delta = valid ? currentZ - state.targetZone : null; document.getElementById('kpiZoneDelta').textContent = delta === null ? '--' : (delta === 0 ? 'OK' : (delta > 0 ? `+Z${delta}` : `-Z${Math.abs(delta)}`));
@@ -1323,7 +1337,7 @@
     }
 
     function renderPlanColumns() {
-      const container = document.getElementById('planColumns'); if (!state.blocks.length) { container.innerHTML = '<div class="muted">Javasolt terv aktív (nincs kézi blokk).</div>'; document.getElementById('activeBlockLeft').textContent = 'Hátra: --:--'; document.getElementById('planProgressText').textContent = 'Teljesítés: 0%'; return; }
+      const container = document.getElementById('planColumns'); if (!state.blocks.length) { container.innerHTML = '<div class="muted">Nincs aktív blokk.</div>'; document.getElementById('activeBlockLeft').textContent = 'Hátra: --:--'; document.getElementById('planProgressText').textContent = 'Teljesítés: 0%'; document.getElementById('kpiTargetSpeed').textContent = '--'; document.getElementById('kpiEta').textContent = '--:--'; return; }
       const maxSpeed = Math.max(14, ...state.blocks.map(b => Number(b.speed) || 8)); let totalSec = 0, doneSec = 0;
       const blockKm = b => (Number(b.speed) || 8) * ((Number(b.min) || 1) / 60);
       container.innerHTML = state.blocks.map((blk, i) => {
@@ -1448,7 +1462,22 @@
       if (hint) hint.textContent = enabled
         ? 'Bekapcsolva: a Javasolt terv inaktív, a blokkokat manuálisan állítod be.'
         : 'Alapértelmezett (KI): a Javasolt terv önállóan generál, a kézi blokklista üres és nem befolyásolja.';
-      if (editorBox) editorBox.classList.toggle('disabled', !enabled);
+      if (editorBox) {
+        editorBox.classList.toggle('disabled', !enabled);
+        editorBox.style.display = enabled ? '' : 'none';
+      }
+      if (!enabled) {
+        const bn = document.getElementById('blockName');
+        const bm = document.getElementById('blockMin');
+        const bs = document.getElementById('blockSpeed');
+        const bz = document.getElementById('blockZone');
+        const bl = document.getElementById('blockList');
+        if (bn) bn.value = '';
+        if (bm) bm.value = '';
+        if (bs) bs.value = '';
+        if (bz) bz.value = '';
+        if (bl) bl.innerHTML = '';
+      }
       setProposedPlanInactive(enabled);
     }
     const manualOverrideToggle = document.getElementById('manualBlockOverrideToggle');
