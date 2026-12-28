@@ -1516,7 +1516,7 @@
       resetSessionCounters('mégse (nullázva)');
     };
     const resetModal = document.getElementById('resetModal');
-    document.getElementById('btnResetModal').onclick = () => { document.getElementById('resetModalSummary').textContent = `Idő: ${formatMMSS(state.elapsedSec)} · Táv: ${state.distanceKm.toFixed(2)} km · kcal: ${Math.round(state.kcal)}`; resetModal.classList.add('open'); };
+    document.getElementById('btnResetModal')?.addEventListener('click', () => { document.getElementById('resetModalSummary').textContent = `Idő: ${formatMMSS(state.elapsedSec)} · Táv: ${state.distanceKm.toFixed(2)} km · kcal: ${Math.round(state.kcal)}`; resetModal.classList.add('open'); });
     document.getElementById('btnModalCancel').onclick = () => resetModal.classList.remove('open');
     document.getElementById('btnModalResetOnly').onclick = () => { resetModal.classList.remove('open'); resetSessionCounters('kézi nullázás'); };
     document.getElementById('btnModalReload').onclick = () => { resetModal.classList.remove('open'); location.reload(); };
